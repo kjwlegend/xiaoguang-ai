@@ -186,10 +186,10 @@ export const oss = "https://xiaoguangai.oss-cn-shanghai.aliyuncs.com";
 
 console.log("oss", oss);
 
-// export const server_url = "https://admin.xiaoguang.fun";
-export const server_url = "http://localhost:8000";
+export const server_url = "https://admin.xiaoguang.fun";
+// export const server_url = "http://localhost:8000";
 
-export const version = "1.7.1";
+export const version = "1.8";
 
 export const CHAT_PAGE_SIZE = 15;
 export const MAX_RENDER_MSG_COUNT = 45;
