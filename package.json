@@ -42,7 +42,7 @@
     "html-entities": "^2.4.0",
     "html-to-image": "^1.11.11",
     "html-to-text": "^9.0.5",
-    "https-proxy-agent": "^7.0.2",
+    "https-proxy-agent": "^7.0.4",
     "jsdom": "^22.1.0",
     "langchain": "^0.0.178",
     "listr2": "^7.0.2",
