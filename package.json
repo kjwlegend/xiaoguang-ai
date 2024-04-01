@@ -34,7 +34,7 @@
     "cheerio": "^1.0.0-rc.12",
     "cli-truncate": "^4.0.0",
     "d3-dsv": "2",
-    "duck-duck-scrape": "^2.2.4",
+    "duck-duck-scrape": "^2.2.5",
     "emoji-picker-react": "^4.5.1",
     "encoding": "^0.1.13",
     "fs": "^0.0.1-security",
