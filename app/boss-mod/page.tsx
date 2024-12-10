@@ -3,7 +3,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlanningView } from "./components/workspace/PlanningView";
 import { MemoryView } from "./components/workspace/MemoryView";
-import { ToolsView } from "./components/workspace/ToolsView";
 import { ActionsView } from "./components/workspace/ActionsView";
 
 export default function BossModPage() {
@@ -14,7 +13,6 @@ export default function BossModPage() {
 					<TabsList>
 						<TabsTrigger value="planning">规划</TabsTrigger>
 						<TabsTrigger value="memory">记忆</TabsTrigger>
-						<TabsTrigger value="tools">工具</TabsTrigger>
 						<TabsTrigger value="actions">行动</TabsTrigger>
 					</TabsList>
 				</div>
@@ -25,10 +23,6 @@ export default function BossModPage() {
 
 				<TabsContent value="memory" className="flex-1">
 					<MemoryView />
-				</TabsContent>
-
-				<TabsContent value="tools" className="flex-1">
-					<ToolsView />
 				</TabsContent>
 
 				<TabsContent value="actions" className="flex-1">

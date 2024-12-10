@@ -36,8 +36,6 @@ import {
 	isVisionModel,
 } from "@/app/utils";
 
-import { auth } from "@/app/api/auth";
-import { userInfo } from "os";
 export interface OpenAIListModelResponse {
 	object: string;
 	data: Array<{

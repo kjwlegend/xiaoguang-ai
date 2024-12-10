@@ -67,19 +67,9 @@ const NewChat = dynamic(
 	},
 );
 
-const Knowledge = dynamic(async () => await import("./knowledge/main"), {
-	loading: () => <Loading noLogo />,
-});
 const MaskPage = dynamic(async () => await import("./masklist/index"), {
 	loading: () => <Loading noLogo />,
 });
-
-const Paitings = dynamic(
-	async () => (await import("./paintings/main")).default,
-	{
-		loading: () => <Loading noLogo />,
-	},
-);
 
 const Plugins = dynamic(
 	async () => (await import("./settings/plugin")).PluginPage,
@@ -201,8 +191,6 @@ function Screen() {
 					<Routes>
 						<Route path={Path.Home} element={<NewChat />} />
 						<Route path={Path.NewChat} element={<NewChat />} />
-						<Route path={Path.Knowledge} element={<Knowledge />} />
-						<Route path={Path.Paintings} element={<Paitings />} />
 						<Route
 							path={Path.Masks}
 							element={<MaskPage onItemClick={onChat} onDelete={onDelete} />}

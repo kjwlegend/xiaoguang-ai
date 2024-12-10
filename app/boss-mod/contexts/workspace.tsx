@@ -1,0 +1,61 @@
+import { createContext, useContext, useEffect, useState } from "react";
+import { type WorkspaceState } from "../services/workspace/types";
+import { workspaceManager } from "../services/workspace/manager";
+
+interface WorkspaceContextValue {
+	state: WorkspaceState;
+	updateState: (updates: Partial<WorkspaceState>) => Promise<void>;
+	saveFile: (path: string, content: string) => Promise<void>;
+	readFile: (path: string) => Promise<string>;
+	listFiles: () => Promise<string[]>;
+	clear: () => Promise<void>;
+}
+
+const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+	const [state, setState] = useState<WorkspaceState>({
+		thoughts: [],
+		memories: [],
+		actions: [],
+		files: [],
+	});
+
+	useEffect(() => {
+		// 初始加载状态
+		workspaceManager.getState().then(setState);
+
+		// 监听状态更新
+		const handleStateUpdate = (newState: WorkspaceState) => {
+			setState(newState);
+		};
+
+		workspaceManager.on("state:updated", handleStateUpdate);
+		return () => {
+			workspaceManager.off("state:updated", handleStateUpdate);
+		};
+	}, []);
+
+	const value: WorkspaceContextValue = {
+		state,
+		updateState: workspaceManager.updateState.bind(workspaceManager),
+		saveFile: workspaceManager.saveFile.bind(workspaceManager),
+		readFile: workspaceManager.readFile.bind(workspaceManager),
+		listFiles: workspaceManager.listFiles.bind(workspaceManager),
+		clear: workspaceManager.clear.bind(workspaceManager),
+	};
+
+	return (
+		<WorkspaceContext.Provider value={value}>
+			{children}
+		</WorkspaceContext.Provider>
+	);
+}
+
+export function useWorkspace() {
+	const context = useContext(WorkspaceContext);
+	if (!context) {
+		throw new Error("useWorkspace must be used within a WorkspaceProvider");
+	}
+	return context;
+}

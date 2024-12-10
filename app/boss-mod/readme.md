@@ -265,11 +265,7 @@ GoalAnalysis
 TaskBreakdown
 ExecutionPath
 }
-MemoryView { // 记忆视图
-LongTermMemory
-ShortTermMemory
-MemoryGraph
-}
+
 ToolsView { // 工具视图
 ToolList
 ToolExecutor
@@ -450,4 +446,139 @@ retrieveByPattern(pattern: string): Memory[];
 
 // 基于概念关联检索
 retrieveByConcept(concept: string): Memory[];
+}
+
+# 开发进度
+
+## 已完成的核心功能
+
+### 基础架构
+
+- 三栏式布局系统 (AgentControl/Workspace/Output)
+- 基于事件的状态管理
+- 模块化的服务架构
+
+### 任务管理系统
+
+- TaskManager: 任务状态和历史管理
+- 任务依赖关系处理
+- 任务状态追踪
+
+### 执行系统
+
+- ExecutionAgent: 任务执行代理
+- ExecutionScheduler: 多任务调度
+- 执行状态监控
+- 失败重试机制
+
+### 界面系统
+
+- PlanningView: 任务规划和审批
+- MemoryView: 记忆管理和检索
+- ActionsView: 执行历史记录
+- OutputFilesPanel: 文件管理
+
+1. Planning System ✅
+   services/planning/
+   ├── index.ts // PlanningService - 完整的规划服务
+   ├── reflection.ts // ReflectionService - 计划反思和优化
+   ├── parser.ts // 解析 LLM 响应
+   ├── validator.ts // 计划验证
+   ├── prompts.ts // 提示词模板
+   └── types.ts // 类型定义
+
+2. Memory System ✅
+   services/memory/
+   ├── index.ts // MemoryService - 完整的记忆服务
+   └── types.ts // 记忆系统类型定义
+
+特性:
+
+- 记忆存储和检索
+- 相似度搜索
+- 记忆关联分析
+- 记忆衰减机制
+- 概念聚类
+
+3. Execution System ✅
+   services/execution/
+   ├── agent.ts // ExecutionAgent - 执行代理
+   ├── scheduler.ts // ExecutionScheduler - 任务调度
+   ├── tool-executor.ts // 工具执行器
+   ├── parser.ts // 执行结果解析
+   └── types.ts // 执行系统类型定义
+
+4. Task System ✅
+   services/tasks/
+   ├── manager.ts // TaskManager - 任务管理
+   ├── queue.ts // TaskQueue - 任务队列
+   └── types.ts // 任务系统类型定义
+
+5. LLM Service ✅
+   services/llm/
+   ├── service.ts // OpenAIService - LLM 服务实现
+   └── types.ts // LLM 服务类型定义
+
+特性:
+
+- 支持 chat 和 stream 模式
+- 函数调用支持
+- 完整的类型定义
+  结论
+
+# 核心服务和参数
+
+1. Planning Service
+
+class PlanningService {
+constructor(
+private memoryService: MemoryService // 依赖记忆服务
+)
+
+createPlan(context: PlanningContext): Promise<PlanningResult>
+// PlanningContext = {
+// goal: string;
+// model: string;
+// constraints?: { maxTasks?: number; priority?: number; }
+// }
+}
+
+2. . Memory Service
+   class MemoryService {
+   searchMemories(query: MemoryQuery): Promise<TaskMemory[]>
+   // MemoryQuery = {
+   // taskType?: string;
+   // domain?: string;
+   // tools?: string[];
+   // timeRange?: { start: string; end: string; };
+   // tags?: string[];
+   // importance?: number;
+   // }
+   }
+
+3. 3. Execution Agent
+      class ExecutionAgent {
+      constructor(
+      private strategy: ExecutionStrategy,
+      private memoryService: MemoryService,
+      private llmService: LLMService
+      )
+
+execute(task: Task): Promise<ExecutionResult>
+}
+
+4. Task Manager
+
+class TaskManager {
+addTask(task: Task): void
+getExecutableTasks(): Task[]
+// Task = {
+// id: string;
+// title: string;
+// description: string;
+// status: TaskStatus;
+// priority: number;
+// dependencies: string[];
+// metadata?: { type?: string; domain?: string; }
+// }
 }

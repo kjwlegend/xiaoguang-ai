@@ -34,16 +34,16 @@ export interface ActionStep {
 
 export interface ThoughtNode {
 	id: string;
+	type: "thought" | "task" | "task_group";
 	content: string;
-	type: "thought" | "task" | "task_group" | "conclusion";
 	timestamp: string;
 	status?: "pending" | "approved" | "rejected";
-	parentId?: string;
-	children?: ThoughtNode[];
 	metadata?: {
 		estimatedTime?: string;
 		priority?: number;
+		dependencies?: string[];
 	};
+	children?: ThoughtNode[];
 }
 
 export interface TaskGroup {
@@ -93,4 +93,43 @@ export type ActionType =
 	| "use_tool" // 调用工具
 	| "save_memory" // 保存记忆
 	| "evaluate" // 评估成果
-	| "output"; // 输出成果
+	| "output"; // ���出成果
+
+export type MemoryType = "experience" | "solution" | "error" | "concept";
+
+export interface TaskMemory {
+	id: string;
+	type: MemoryType;
+	content: string;
+	timestamp: string;
+	taskContext: {
+		taskId: string;
+		taskType: string;
+		problemDomain: string;
+		toolsUsed: string[];
+	};
+	relationships: {
+		relatedTasks: string[];
+		dependencies: string[];
+		concepts: string[];
+	};
+	metadata: {
+		importance: number;
+		useCount: number;
+		lastAccessed: string;
+		successRate: number;
+		tags: string[];
+	};
+}
+
+export interface MemoryQuery {
+	taskType?: string;
+	domain?: string;
+	tools?: string[];
+	timeRange?: {
+		start: string;
+		end: string;
+	};
+	tags?: string[];
+	importance?: number;
+}

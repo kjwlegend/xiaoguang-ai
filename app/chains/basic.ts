@@ -4,10 +4,20 @@ import { SUMMARIZE_MODEL } from "../constant";
 import { ChatMessage } from "../types/chat";
 // 定义一个公共函数，它接受 prompt 作为参数
 export function strictLLMResult(
-	prompt: RequestMessage[] | any,
+	prompt: RequestMessage[] | string,
 	model?: string,
 ): Promise<string> {
 	// console.log("strictLLMResult: ", prompt);
+
+	if (typeof prompt === "string") {
+		prompt = [
+			{
+				role: "system",
+				content: prompt,
+			},
+		];
+	}
+
 	const chatOptions = {
 		messages: prompt,
 		config: {

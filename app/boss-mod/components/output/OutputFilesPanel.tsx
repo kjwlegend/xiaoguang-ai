@@ -4,41 +4,69 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FileTree } from "./FileTree";
 import { FilePreview } from "./FilePreview";
+import {
+	Dialog,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { Download, RefreshCcw, Search } from "lucide-react";
 import { useState } from "react";
 
 export function OutputFilesPanel() {
 	const [selectedFile, setSelectedFile] = useState<string | null>(null);
+	const [searchTerm, setSearchTerm] = useState("");
+
+	const handleExport = () => {
+		// TODO: 实现导出功能
+		// 1. 导出单个文件
+		// 2. 导出整个项目
+		// 3. 导出选中的文件
+	};
 
 	return (
 		<div className="flex h-full flex-col">
 			{/* Header */}
-			<div className="border-b p-4">
-				<Input placeholder="搜索文件..." className="mb-2" />
-				<div className="flex space-x-2">
-					<Button variant="outline" size="sm">
-						视图
+			<div className="space-y-4 border-b p-4">
+				<div className="flex items-center space-x-2">
+					<div className="relative flex-1">
+						<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+						<Input
+							placeholder="搜索文件..."
+							value={searchTerm}
+							onChange={(e) => setSearchTerm(e.target.value)}
+							className="pl-9"
+						/>
+					</div>
+					<Button variant="outline" size="icon">
+						<RefreshCcw className="h-4 w-4" />
 					</Button>
-					<Button variant="outline" size="sm">
-						排序
-					</Button>
-					<Button variant="outline" size="sm">
-						刷新
+				</div>
+				<div className="flex items-center justify-between">
+					<h2 className="text-sm font-medium">输出文件</h2>
+					<Button variant="outline" size="sm" onClick={handleExport}>
+						<Download className="mr-2 h-4 w-4" />
+						导出项目
 					</Button>
 				</div>
 			</div>
 
-			{/* Content */}
-			<div className="flex flex-1">
-				{/* File Tree */}
-				<div className="w-1/2 border-r">
-					<FileTree onSelect={setSelectedFile} />
-				</div>
-
-				{/* Preview */}
-				<div className="w-1/2">
-					<FilePreview fileId={selectedFile} />
-				</div>
+			{/* File Tree */}
+			<div className="flex-1 overflow-hidden">
+				<FileTree onSelect={setSelectedFile} />
 			</div>
+
+			{/* File Preview Dialog */}
+			<Dialog open={!!selectedFile} onOpenChange={() => setSelectedFile(null)}>
+				<DialogContent className="max-h-[80vh] max-w-3xl">
+					<DialogHeader>
+						<DialogTitle>文件预览</DialogTitle>
+					</DialogHeader>
+					<div className="overflow-auto">
+						<FilePreview fileId={selectedFile} />
+					</div>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }
