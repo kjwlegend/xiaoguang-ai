@@ -14,17 +14,23 @@ interface TaskQueueProps {
 }
 
 export function TaskQueue({ thoughts, onTaskClick }: TaskQueueProps) {
-	// 过滤出已批准的任务组
-	const approvedTaskGroups = thoughts.filter(
-		(thought) => thought.type === "task_group" && thought.status === "approved",
-	);
+	// 过滤出包含已批准任务的任务组
+	const taskGroupsWithApproved = thoughts.filter((thought) => {
+		if (thought.type === "task_group" && thought.children) {
+			// 检查是否有已批准的任务
+			return thought.children.some(
+				(task) => task.status === "approved" && task.type === "task",
+			);
+		}
+		return false;
+	});
 
 	return (
 		<div className="space-y-2">
 			<h3 className="font-medium">任务队列</h3>
 			<ScrollArea className="h-[400px]">
 				<div className="space-y-4">
-					{approvedTaskGroups.map((group) => (
+					{taskGroupsWithApproved.map((group) => (
 						<TaskGroupNode
 							key={group.id}
 							group={group}
@@ -44,11 +50,13 @@ interface TaskGroupNodeProps {
 
 function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 	const [isExpanded, setIsExpanded] = useState(true);
-	const approvedTasks = group.children?.filter(
-		(task) => task.status === "approved",
+
+	// 只显示已批准且处于 pending 状态的任务
+	const approvedPendingTasks = group.children?.filter(
+		(task) => task.type === "task" && task.status === "approved",
 	);
 
-	if (!approvedTasks?.length) return null;
+	if (!approvedPendingTasks?.length) return null;
 
 	return (
 		<div className="space-y-2">
@@ -74,13 +82,13 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 							</p>
 						)}
 					</div>
-					<Badge variant="outline">{approvedTasks.length} 个任务</Badge>
+					<Badge variant="outline">{approvedPendingTasks.length} 个任务</Badge>
 				</div>
 			</div>
 
 			{isExpanded && (
 				<div className="ml-6 space-y-2">
-					{approvedTasks.map((task) => (
+					{approvedPendingTasks.map((task) => (
 						<Card
 							key={task.id}
 							className="cursor-pointer p-3 hover:bg-accent"
@@ -101,7 +109,12 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 											</div>
 										)}
 									</div>
-									<Badge variant="secondary">进行中</Badge>
+									<Badge
+										variant="secondary"
+										className={getStatusStyle(task.status)}
+									>
+										{getStatusLabel(task.status)}
+									</Badge>
 								</div>
 							</div>
 						</Card>
@@ -110,4 +123,28 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 			)}
 		</div>
 	);
+}
+
+function getStatusLabel(status: string | undefined) {
+	const labels: Record<string, string> = {
+		pending: "待执行",
+		approved: "已批准",
+		rejected: "已拒绝",
+		completed: "已完成",
+		failed: "失败",
+		processing: "执行中",
+	};
+	return labels[status || "pending"] || status;
+}
+
+function getStatusStyle(status: string | undefined) {
+	const styles: Record<string, string> = {
+		pending: "bg-yellow-100 text-yellow-800",
+		approved: "bg-blue-100 text-blue-800",
+		rejected: "bg-red-100 text-red-800",
+		completed: "bg-green-100 text-green-800",
+		failed: "bg-red-100 text-red-800",
+		processing: "bg-purple-100 text-purple-800 animate-pulse",
+	};
+	return styles[status || "pending"] || "";
 }

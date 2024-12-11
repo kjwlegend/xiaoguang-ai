@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Brain, Search, Tag, Wrench, Clock, Link } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { TaskMemory, MemoryType, MemoryQuery } from "@/app/boss-mod/types";
+import { workspaceManager } from "../../services/workspace/manager";
 
 // Mock 数据
 const mockMemories: TaskMemory[] = [
@@ -53,7 +54,7 @@ const mockMemories: TaskMemory[] = [
 		id: "mem-2",
 		type: "experience",
 		content:
-			"在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管理...在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管",
+			"在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管理...在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管",
 		timestamp: "2024-03-15 14:30:00",
 		taskContext: {
 			taskId: "task-1",
@@ -78,7 +79,7 @@ const mockMemories: TaskMemory[] = [
 ];
 
 export function MemoryView() {
-	const [memories] = useState<TaskMemory[]>(mockMemories);
+	const [memories, setMemories] = useState<TaskMemory[]>(mockMemories);
 	const [query, setQuery] = useState<MemoryQuery>({});
 	const [selectedType, setSelectedType] = useState<MemoryType | "all">("all");
 	const [selectedMemory, setSelectedMemory] = useState<TaskMemory | null>(null);
@@ -87,6 +88,22 @@ export function MemoryView() {
 		if (selectedType !== "all" && memory.type !== selectedType) return false;
 		return true;
 	});
+
+	// 监听 workspace 清理事件
+	useEffect(() => {
+		const handleWorkspaceCleared = () => {
+			console.log("[MemoryView] Workspace cleared, resetting view state");
+			// 重置相关状态
+			setMemories([]);
+			setSelectedMemory(null);
+			// ... 其他状态重置
+		};
+
+		workspaceManager.on("cleared", handleWorkspaceCleared);
+		return () => {
+			workspaceManager.off("cleared", handleWorkspaceCleared);
+		};
+	}, []);
 
 	return (
 		<div className="flex h-full flex-col p-4">

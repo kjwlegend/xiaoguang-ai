@@ -2,12 +2,12 @@ import { TaskMemory } from "../memory/types";
 
 export type TaskStatus =
 	| "pending"
-	| "in_progress"
-	| "completed"
-	| "blocked"
-	| "failed"
+	| "approved"
 	| "rejected"
-	| "approved";
+	| "completed"
+	| "failed"
+	| "blocked"
+	| "processing";
 
 export interface Task {
 	id: string;

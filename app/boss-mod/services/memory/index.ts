@@ -43,9 +43,37 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 	}
 
 	// 基础操作
-	async storeMemory(memory: TaskMemory): Promise<void> {
-		this.memories.set(memory.id, memory);
-		this.emit("memoryAdded", memory);
+	async storeMemory(memory: Partial<TaskMemory>): Promise<void> {
+		// 确保必要的字段都存在
+		const fullMemory: TaskMemory = {
+			id: memory.id || `memory-${Date.now()}`,
+			type: memory.type || "error",
+			content: memory.content || "",
+			timestamp: memory.timestamp || new Date().toISOString(),
+			taskContext: memory.taskContext || {
+				taskId: "",
+				taskType: "",
+				problemDomain: "",
+				toolsUsed: [],
+			},
+			relationships: memory.relationships || {
+				relatedTasks: [],
+				dependencies: [],
+				concepts: [],
+			},
+			metadata: memory.metadata || {
+				importance: 1,
+				useCount: 0,
+				lastAccessed: new Date().toISOString(),
+				successRate: 0,
+				tags: [],
+			},
+		};
+
+		// 存储记忆
+		this.memories.set(fullMemory.id, fullMemory);
+		this.indexMemory(fullMemory);
+		this.emit("memoryStored", fullMemory);
 	}
 
 	async retrieveMemory(id: string): Promise<TaskMemory | null> {

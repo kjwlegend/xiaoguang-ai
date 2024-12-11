@@ -30,13 +30,15 @@ export class WorkspaceManagerImpl
 
 	private async loadInitialState() {
 		try {
-			const savedState = await storage.getState<WorkspaceState>(STATE_KEY, {
-				namespace: WORKSPACE_NAMESPACE,
-			});
+			console.log("[WorkspaceManager] Loading initial state...");
+			const savedState = await storage.getState<WorkspaceState>(STATE_KEY);
 
 			if (savedState) {
+				console.log("[WorkspaceManager] Found saved state:", savedState);
 				this.state = savedState;
 				this.emit("state:updated", this.state);
+			} else {
+				console.log("[WorkspaceManager] No saved state found");
 			}
 		} catch (error) {
 			console.error("Failed to load workspace state:", error);
@@ -48,13 +50,12 @@ export class WorkspaceManagerImpl
 	}
 
 	async updateState(updates: Partial<WorkspaceState>): Promise<void> {
-		// 使用事务确保状态更新的原子性
+		console.log("[WorkspaceManager] Updating state with:", updates);
+
 		await storage.transaction(async () => {
-			// 更新内存中的状态
 			this.state = {
 				...this.state,
 				...updates,
-				// 确保数组是新的引用
 				thoughts: [...(updates.thoughts || this.state.thoughts)],
 				memories: [...(updates.memories || this.state.memories)],
 				actions: [...(updates.actions || this.state.actions)],
@@ -62,11 +63,9 @@ export class WorkspaceManagerImpl
 			};
 
 			// 持久化到存储
-			await storage.setState(STATE_KEY, this.state, {
-				namespace: WORKSPACE_NAMESPACE,
-			});
+			await storage.setState(STATE_KEY, this.state);
+			console.log("[WorkspaceManager] State updated and persisted");
 
-			// 触发更新事件
 			this.emit("state:updated", this.state);
 		});
 	}
@@ -116,22 +115,46 @@ export class WorkspaceManagerImpl
 	}
 
 	async clear(): Promise<void> {
-		await storage.transaction(async () => {
-			// 清理所有工作区数据
-			await storage.clear(WORKSPACE_NAMESPACE);
+		console.log("[WorkspaceManager] Starting workspace clear...");
 
-			// 重置状态
-			this.state = {
-				thoughts: [],
-				memories: [],
-				actions: [],
-				files: [],
-			};
+		try {
+			await storage.transaction(async () => {
+				// 1. 清理所有工作区数据
+				console.log(
+					"[WorkspaceManager] Clearing storage namespace:",
+					WORKSPACE_NAMESPACE,
+				);
+				await storage.clear(WORKSPACE_NAMESPACE);
 
-			// 触发事件
-			this.emit("cleared");
-			this.emit("state:updated", this.state);
-		});
+				// 2. 重置内存中的状态
+				console.log("[WorkspaceManager] Resetting in-memory state");
+				this.state = {
+					thoughts: [],
+					memories: [],
+					actions: [],
+					files: [],
+				};
+
+				// 3. 清理文件系统
+				console.log("[WorkspaceManager] Clearing workspace files");
+				const files = await storage.listFiles(`${WORKSPACE_NAMESPACE}/`);
+				for (const file of files) {
+					await storage.deleteFile(file);
+				}
+
+				// 4. 触发事件
+				console.log("[WorkspaceManager] Emitting clear events");
+				this.emit("cleared");
+				this.emit("state:updated", this.state);
+
+				console.log("[WorkspaceManager] Workspace clear completed");
+			});
+		} catch (error) {
+			console.error("[WorkspaceManager] Clear failed:", error);
+			throw new Error(
+				`Failed to clear workspace: ${error instanceof Error ? error.message : "Unknown error"}`,
+			);
+		}
 	}
 
 	// 工具方法

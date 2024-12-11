@@ -12,6 +12,7 @@ import { PlanningService } from "../../services/planning";
 import { memoryService } from "../../services/memory";
 import type { ThoughtNode, ThinkingSession } from "../../types";
 import type { PlanningResult } from "../../services/planning/types";
+import { workspaceManager } from "../../services/workspace/manager";
 
 export function PlanningView() {
 	const [isThinking, setIsThinking] = useState(false);
@@ -24,10 +25,12 @@ export function PlanningView() {
 	// 从 workspace 加载状态
 	useEffect(() => {
 		if (state.thoughts.length > 0) {
+			console.log("[PlanningView] Restoring state from workspace");
+
 			// 重建会话状态
 			const restoredSession: ThinkingSession = {
 				id: `session-${Date.now()}`,
-				goal: "已加载的规划",
+				goal: state.thoughts[0]?.content || "已加载的规划",
 				status: "completed" as const,
 				thoughts: state.thoughts,
 			};
@@ -35,7 +38,25 @@ export function PlanningView() {
 
 			// 重要：将任务重新注册到 PlanningService
 			const plan = convertThoughtsToPlan(state.thoughts);
-			registerTasksToPlanningService(plan);
+			console.log("[PlanningView] Converted thoughts to plan:", plan);
+
+			try {
+				// 先清理现有状态
+				planningService.clear();
+				// 恢复计划
+				planningService.restorePlan(plan);
+				console.log("[PlanningView] Plan restored successfully");
+
+				// 设置当前提示为上一次的目标
+				setCurrentPrompt(restoredSession.goal);
+			} catch (error) {
+				console.error("[PlanningView] Failed to restore plan:", error);
+				toast({
+					title: "状态恢复失败",
+					description: "无法恢复任务状态",
+					variant: "destructive",
+				});
+			}
 		}
 	}, [state.thoughts]);
 
@@ -55,6 +76,21 @@ export function PlanningView() {
 		};
 	}, [planningService, toast]);
 
+	// 监听 workspace 清理事件
+	useEffect(() => {
+		const handleWorkspaceCleared = () => {
+			console.log("[PlanningView] Workspace cleared, resetting view state");
+			setSession(null);
+			setCurrentPrompt("");
+			setIsThinking(false);
+		};
+
+		workspaceManager.on("cleared", handleWorkspaceCleared);
+		return () => {
+			workspaceManager.off("cleared", handleWorkspaceCleared);
+		};
+	}, []);
+
 	const startThinking = async () => {
 		if (!currentPrompt) {
 			toast({
@@ -67,6 +103,13 @@ export function PlanningView() {
 
 		try {
 			setIsThinking(true);
+
+			// 清除旧状态
+			await updateState({
+				thoughts: [],
+				memories: [],
+				actions: [],
+			});
 
 			// 创建新的会话
 			const newSession: ThinkingSession = {
@@ -168,7 +211,7 @@ export function PlanningView() {
 			});
 
 			toast({
-				description: "任务已批���",
+				description: "任务已批准",
 			});
 		} catch (error) {
 			console.error("[PlanningView] Task approval failed:", error);
@@ -193,6 +236,20 @@ export function PlanningView() {
 			}
 
 			const normalizedTaskId = taskId.replace(/^T-/, "");
+
+			// 查找依赖任务
+			const dependentTasks =
+				planningService["findDependentTasks"](normalizedTaskId);
+
+			// 如果有依赖任务，显示警告
+			if (dependentTasks.length > 0) {
+				toast({
+					title: "级联拒绝提醒",
+					description: `此任务有 ${dependentTasks.length} 个依赖任务，拒绝此任务将同时拒绝所有依赖任务。`,
+					variant: "warning",
+				});
+			}
+
 			await planningService.rejectTask(normalizedTaskId);
 
 			setSession((prev) => {
@@ -217,7 +274,10 @@ export function PlanningView() {
 			});
 
 			toast({
-				description: "任务已拒绝",
+				description:
+					dependentTasks.length > 0
+						? `已拒绝任务及其 ${dependentTasks.length} 个依赖任务`
+						: "任务已拒绝",
 			});
 		} catch (error) {
 			console.error("[PlanningView] Task rejection failed:", error);
@@ -229,7 +289,7 @@ export function PlanningView() {
 		}
 	};
 
-	// 工具函数保持不变...
+	// 更新任务状态（包括任务组和级联更新）
 	const updateTaskStatus = (
 		thoughts: ThoughtNode[],
 		taskId: string,
@@ -237,19 +297,50 @@ export function PlanningView() {
 	): ThoughtNode[] => {
 		return thoughts.map((thought) => {
 			if (thought.id === taskId) {
+				// 如果是任务组，更新所有子任务
+				if (thought.type === "task_group") {
+					return {
+						...thought,
+						status,
+						children: thought.children?.map((child) => ({
+							...child,
+							status,
+						})),
+					};
+				}
+				// 单个任务
 				return { ...thought, status };
 			}
+
+			// 递归处理子任务
 			if (thought.children) {
+				const updatedChildren = updateTaskStatus(
+					thought.children,
+					taskId,
+					status,
+				);
+				// 如果所有子任务状态一致，更新任务组状态
+				if (
+					thought.type === "task_group" &&
+					updatedChildren.every((c) => c.status === status)
+				) {
+					return {
+						...thought,
+						status,
+						children: updatedChildren,
+					};
+				}
 				return {
 					...thought,
-					children: updateTaskStatus(thought.children, taskId, status),
+					children: updatedChildren,
 				};
 			}
+
 			return thought;
 		});
 	};
 
-	// 将 PlanningResult 转换为 ThoughtNode[]
+	// 将 PlanningResult 转换 ThoughtNode[]
 	const convertPlanToThoughts = (plan: PlanningResult): ThoughtNode[] => {
 		console.log("[PlanningView] Converting plan to thoughts:", plan);
 
@@ -294,7 +385,7 @@ export function PlanningView() {
 ## 规划时间
 ${new Date().toLocaleString()}
 
-## 任务��解
+## 任务解
 ${session.thoughts
 	.filter((t) => t.type === "task_group")
 	.map(
@@ -332,7 +423,7 @@ ${session.thoughts
 					t.type === "task_group",
 			)
 			.map((group) => {
-				const groupId = group.id.replace("TG-", ""); // 移除前缀
+				const groupId = group.id.replace("TG-", "");
 				console.log(
 					`[PlanningView] Converting group: ${group.id} -> ${groupId}`,
 				);
@@ -348,21 +439,21 @@ ${session.thoughts
 							(t): t is ThoughtNode & { type: "task" } => t.type === "task",
 						)
 						.map((task) => {
-							const taskId = task.id.replace("T-", ""); // 移除前缀
+							const taskId = task.id.replace("T-", "");
 							console.log(
 								`[PlanningView] Converting task: ${task.id} -> ${taskId}`,
 							);
 
 							return {
 								id: taskId,
-								groupId: groupId,
+								groupId,
 								title: task.content,
 								description: task.content,
 								status: task.status || "pending",
 								priority: task.metadata?.priority || 1,
 								dependencies: (
 									(task.metadata?.dependencies as string[]) || []
-								).map((depId) => depId.replace("T-", "")), // 移除依赖ID的前缀
+								).map((depId) => depId.replace("T-", "")),
 							};
 						}),
 				};
@@ -387,24 +478,9 @@ ${session.thoughts
 		try {
 			console.log("[PlanningView] Registering tasks to PlanningService:", plan);
 
-			// 清理现有任务
-			if (planningService.clear) {
-				console.log("[PlanningView] Clearing existing tasks");
-				planningService.clear();
-			}
-
-			// 重新注册任务
-			plan.taskGroups.forEach((group) => {
-				console.log(`[PlanningView] Registering tasks for group ${group.id}`);
-				group.tasks.forEach((task) => {
-					const convertedTask = {
-						...task,
-						groupId: group.id,
-					};
-					console.log(`[PlanningView] Registering task:`, convertedTask);
-					planningService["taskManager"].addTask(convertedTask);
-				});
-			});
+			// 清理所有任务并恢复计划
+			planningService.clear();
+			planningService.restorePlan(plan);
 
 			console.log("[PlanningView] Tasks registration completed");
 		} catch (error) {
@@ -528,6 +604,13 @@ function ThoughtNode({
 	onReject,
 	level,
 }: ThoughtNodeProps) {
+	// 对子任务进行排序（P1最高）
+	const sortedChildren = thought.children
+		? [...thought.children].sort(
+				(a, b) => (a.metadata?.priority || 5) - (b.metadata?.priority || 5),
+			)
+		: undefined;
+
 	return (
 		<div className="space-y-2" style={{ marginLeft: `${level * 20}px` }}>
 			<Card className="p-4">
@@ -541,6 +624,9 @@ function ThoughtNode({
 								<span className={`text-xs ${getTypeStyle(thought.type)}`}>
 									{getTypeLabel(thought.type)}
 								</span>
+								<span className="text-xs text-muted-foreground">
+									ID: {thought.id}
+								</span>
 								{thought.status && (
 									<span className={`text-xs ${getStatusStyle(thought.status)}`}>
 										{getStatusLabel(thought.status)}
@@ -548,17 +634,19 @@ function ThoughtNode({
 								)}
 							</div>
 							<p className="text-sm">{thought.content}</p>
-							{thought.metadata && (
-								<div className="space-x-4 text-xs text-muted-foreground">
-									{thought.metadata.estimatedTime && (
-										<span>预计时间: {thought.metadata.estimatedTime}</span>
+							<div className="space-x-4 text-xs text-muted-foreground">
+								{thought.metadata?.priority && (
+									<span>优先级: P{thought.metadata.priority}</span>
+								)}
+								{thought.metadata?.dependencies &&
+									thought.metadata.dependencies.length > 0 && (
+										<span>
+											依赖: {thought.metadata.dependencies.join(", ")}
+										</span>
 									)}
-									{thought.metadata.priority && (
-										<span>优先级: P{thought.metadata.priority}</span>
-									)}
-								</div>
-							)}
+							</div>
 						</div>
+						{/* 只对任务类型显示操作按钮 */}
 						{thought.type === "task" && thought.status === "pending" && (
 							<div className="flex space-x-2">
 								<Button
@@ -580,9 +668,9 @@ function ThoughtNode({
 					</div>
 				</div>
 			</Card>
-			{thought.children && (
+			{sortedChildren && (
 				<div className="ml-4 space-y-2">
-					{thought.children.map((child) => (
+					{sortedChildren.map((child) => (
 						<ThoughtNode
 							key={child.id}
 							thought={child}

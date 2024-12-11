@@ -70,11 +70,17 @@ export class TaskManager extends EventEmitter {
 		return task?.status === "completed";
 	}
 
-	// 获取所有依赖已完成的待处理任务
+	// 检查任务是否已批准
+	isTaskApproved(taskId: string): boolean {
+		const task = this.tasks.get(taskId);
+		return task?.status === "approved";
+	}
+
+	// 获取所有依赖已批准的待处理任务
 	getExecutableTasks(): Task[] {
 		return Array.from(this.tasks.values()).filter((task) => {
 			if (task.status !== "pending") return false;
-			return task.dependencies.every((depId) => this.isTaskCompleted(depId));
+			return task.dependencies.every((depId) => this.isTaskApproved(depId));
 		});
 	}
 

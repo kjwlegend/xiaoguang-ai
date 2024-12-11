@@ -47,10 +47,12 @@ export class TaskQueueService extends EventEmitter {
 			attempts: 0,
 		};
 
-		// 检查依赖关系
-		const missingDependencies = task.dependencies.filter(
-			(depId) => !this.queue.some((t) => t.id === depId),
-		);
+		// 检查依赖关系，需要处理带前缀的任务ID
+		const missingDependencies = task.dependencies.filter((depId) => {
+			// 添加前缀进行检查
+			const prefixedDepId = depId.startsWith("T-") ? depId : `T-${depId}`;
+			return !this.queue.some((t) => t.id === depId || t.id === prefixedDepId);
+		});
 
 		if (missingDependencies.length > 0) {
 			throw new Error(
@@ -68,45 +70,45 @@ export class TaskQueueService extends EventEmitter {
 
 	// 处理下一个任务
 	async processNextTask(): Promise<void> {
-		if (this.status === "paused" || this.currentTask) return;
-
-		const nextTask = this.getNextExecutableTask();
-		if (!nextTask) {
-			this.status = "idle";
-			this.emit("queueEmpty", undefined);
+		if (this.status === "paused" || this.status === "processing") {
 			return;
 		}
 
-		this.status = "processing";
-		this.currentTask = nextTask;
-		nextTask.startTime = Date.now();
+		const nextTask = this.queue.find((task) => task.status === "pending");
+		if (!nextTask) {
+			this.status = "idle";
+			this.emit("queueEmpty");
+			return;
+		}
 
 		try {
-			const result = await this.executionAgent.execute(nextTask);
+			// 更新任务状态为执行中
+			this.status = "processing";
+			this.currentTask = nextTask;
+			nextTask.status = "processing"; // 设置任务状态为执行中
+			nextTask.startTime = Date.now();
+
+			// 通知任务状态变更
+			this.emit("taskStatusChanged", {
+				taskId: nextTask.id,
+				status: "processing",
+			});
+
+			// 执行任务
+			await this.executionAgent.execute(nextTask);
+
+			// 更新任务状态为完成
+			nextTask.status = "completed";
 			nextTask.endTime = Date.now();
-
-			if (result.success) {
-				this.taskManager.updateTaskStatus(nextTask.id, "completed");
-				this.emit("taskCompleted", nextTask);
-			} else {
-				throw new Error("Task execution failed");
-			}
+			this.emit("taskCompleted", nextTask);
 		} catch (error) {
-			nextTask.error =
-				error instanceof Error ? error : new Error(String(error));
-			nextTask.attempts = (nextTask.attempts || 0) + 1;
-
-			this.emit("taskFailed", {
-				task: nextTask,
-				error: nextTask.error,
-			});
-
-			this.taskManager.updateTaskStatus(nextTask.id, "failed", {
-				error: nextTask.error,
-				attempts: nextTask.attempts,
-			});
+			// 更新任务状态为失败
+			nextTask.status = "failed";
+			nextTask.endTime = Date.now();
+			this.emit("taskFailed", { task: nextTask, error: error as Error });
 		} finally {
 			this.currentTask = null;
+			this.status = "idle";
 			this.processNextTask();
 		}
 	}
@@ -145,9 +147,10 @@ export class TaskQueueService extends EventEmitter {
 
 	// 暂停队列处理
 	pause(): void {
-		if (this.status === "processing") {
+		if (this.status !== "paused") {
 			this.status = "paused";
-			this.emit("queuePaused", undefined);
+			this.emit("queuePaused");
+			console.log("[TaskQueue] Queue paused");
 		}
 	}
 
@@ -155,7 +158,8 @@ export class TaskQueueService extends EventEmitter {
 	resume(): void {
 		if (this.status === "paused") {
 			this.status = "idle";
-			this.emit("queueResumed", undefined);
+			this.emit("queueResumed");
+			console.log("[TaskQueue] Queue resumed");
 			this.processNextTask();
 		}
 	}
@@ -166,6 +170,8 @@ export class TaskQueueService extends EventEmitter {
 			status: this.status,
 			currentTask: this.currentTask,
 			pendingTasks: this.queue.filter((t) => t.status === "pending").length,
+			processingTasks: this.queue.filter((t) => t.status === "processing")
+				.length,
 			completedTasks: this.queue.filter((t) => t.status === "completed").length,
 			failedTasks: this.queue.filter((t) => t.status === "failed").length,
 		};
@@ -183,5 +189,15 @@ export class TaskQueueService extends EventEmitter {
 		this.status = "idle";
 		this.currentTask = null;
 		this.emit("queueCleared", undefined);
+	}
+
+	// 检查任务是否在队列中
+	isTaskQueued(taskId: string): boolean {
+		return this.queue.some((task) => task.id === taskId);
+	}
+
+	// 添加获取正在运行的任务方法
+	getRunningTasks(): QueuedTask[] {
+		return this.queue.filter((task) => task.status === "processing");
 	}
 }

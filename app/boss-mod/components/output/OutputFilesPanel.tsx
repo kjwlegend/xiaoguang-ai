@@ -11,11 +11,13 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Download, RefreshCcw, Search } from "lucide-react";
-import { useState } from "react";
-
+import { useState, useEffect } from "react";
+import { workspaceManager } from "../../services/workspace/manager";
+import { useWorkspace } from "@/app/boss-mod/contexts/workspace";
 export function OutputFilesPanel() {
 	const [selectedFile, setSelectedFile] = useState<string | null>(null);
 	const [searchTerm, setSearchTerm] = useState("");
+	const [files, setFiles] = useState<string[]>([]);
 
 	const handleExport = () => {
 		// TODO: 实现导出功能
@@ -23,6 +25,21 @@ export function OutputFilesPanel() {
 		// 2. 导出整个项目
 		// 3. 导出选中的文件
 	};
+
+	// 监听 workspace 清理事件
+	useEffect(() => {
+		const handleWorkspaceCleared = () => {
+			console.log("[OutputFilesPanel] Workspace cleared, resetting view state");
+			// 重置文件列表
+			setFiles([]);
+			setSelectedFile(null);
+		};
+
+		workspaceManager.on("cleared", handleWorkspaceCleared);
+		return () => {
+			workspaceManager.off("cleared", handleWorkspaceCleared);
+		};
+	}, []);
 
 	return (
 		<div className="flex h-full flex-col">

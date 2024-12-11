@@ -28,15 +28,60 @@ export async function generatePlan(
 	const content = response.content;
 
 	// 3. 解析响应
-	const rawPlan = parseResponse(content);
-	// 4. 验证计划
-	const validationResults = await validatePlan(rawPlan);
+	try {
+		console.log("[LLM] Received response:", content);
+		const rawPlan = parseResponse(content);
 
-	if (!validationResults.isValid) {
-		throw new PlanValidationError("Invalid plan", validationResults.errors);
+		// 4. 验证计划
+		const validationResults = await validatePlan(rawPlan);
+
+		if (!validationResults.isValid) {
+			throw new PlanValidationError("Invalid plan", validationResults.errors);
+		}
+
+		// 5. 优化计划
+		return optimizePlan(rawPlan);
+	} catch (parseError) {
+		console.error("[LLM] First parse attempt failed:", parseError);
+
+		// 尝试修复和重试
+		const cleanedResponse = await retryParsing(content, llmService);
+		console.log("[LLM] Retrying with cleaned response:", cleanedResponse);
+
+		const rawPlan = parseResponse(cleanedResponse);
+		const validationResults = await validatePlan(rawPlan);
+
+		if (!validationResults.isValid) {
+			throw new PlanValidationError("Invalid plan", validationResults.errors);
+		}
+
+		return optimizePlan(rawPlan);
 	}
-	// 5. 优化计划
-	return optimizePlan(rawPlan);
+}
+
+async function retryParsing(
+	response: string,
+	llmService: LLMService,
+): Promise<string> {
+	const cleaningPrompt = `
+		Please fix the following JSON to make it valid. The JSON should contain taskGroups array, and each taskGroup should have id, title, and tasks array. Each task should have id, title, and dependencies array. Only return the fixed JSON, no explanations:
+		${response}
+	`;
+
+	const cleanedResponse = await llmService.chat(
+		[
+			{
+				role: "system",
+				content: cleaningPrompt,
+			},
+		],
+		{
+			model: "gpt-4o",
+			temperature: 0.1,
+		},
+	);
+
+	return cleanedResponse.content;
 }
 
 function generatePlanningPrompt(context: PlanningContext): string {
@@ -52,7 +97,7 @@ function getContextDescription(context: PlanningContext): string {
 	const parts = [];
 
 	if (context.constraints?.maxTasks) {
-		parts.push(`任务复杂���限制: 最多 ${context.constraints.maxTasks} 个任务`);
+		parts.push(`任务复杂限制: 最多 ${context.constraints.maxTasks} 个任务`);
 	}
 
 	if (context.constraints?.priority) {

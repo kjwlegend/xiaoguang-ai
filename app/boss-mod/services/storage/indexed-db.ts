@@ -69,20 +69,18 @@ export class IndexedDBStorage implements StorageService {
 			.filter((path) => !prefix || path.startsWith(prefix));
 	}
 
-	async setState(
-		key: string,
-		value: any,
-		options?: StorageOptions,
-	): Promise<void> {
+	async setState(key: string, value: any): Promise<void> {
 		const db = await this.db;
 		const tx = db.transaction("states", "readwrite");
 		const store = tx.objectStore("states");
 
 		await store.put({
-			key: options?.namespace ? `${options.namespace}:${key}` : key,
+			key,
 			value,
-			expireAt: options?.expireIn ? Date.now() + options.expireIn : undefined,
+			timestamp: Date.now(),
 		});
+
+		console.log(`[Storage] State saved for key: ${key}`, value);
 	}
 
 	async getState<T>(key: string): Promise<T | null> {
@@ -91,14 +89,12 @@ export class IndexedDBStorage implements StorageService {
 		const store = tx.objectStore("states");
 
 		const state = await store.get(key);
-		if (!state) return null;
-
-		// 检查是否过期
-		if (state.expireAt && Date.now() > state.expireAt) {
-			await this.removeState(key);
+		if (!state) {
+			console.log(`[Storage] No state found for key: ${key}`);
 			return null;
 		}
 
+		console.log(`[Storage] State loaded for key: ${key}`, state.value);
 		return state.value as T;
 	}
 
