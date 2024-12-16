@@ -10,6 +10,7 @@ export const AppMapping: AppMappingType = {
 	llm: "llm",
 	ecommerce: "ecommerce",
 	stats: "stats",
+	tarot: "tarot",
 	default: "",
 };
 

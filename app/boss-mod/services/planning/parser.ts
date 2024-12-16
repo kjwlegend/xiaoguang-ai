@@ -1,17 +1,18 @@
-import { type PlanningResult } from "./types";
+import type { PlanningResult, PlanningTask, TaskPriority } from "../../types";
+import { generateId } from "../../utils/common";
 
 interface RawPlanningResponse {
 	taskGroups: Array<{
 		id: string;
 		title: string;
 		description: string;
-		priority?: number;
+		priority?: TaskPriority;
 		tasks: Array<{
 			id: string;
 			title: string;
 			description: string;
 			estimatedTime: string;
-			priority: number;
+			priority: TaskPriority;
 			dependencies: string[];
 		}>;
 	}>;
@@ -70,29 +71,24 @@ export function parseResponse(response: string): PlanningResult {
 		// 转换为标准格式
 		return {
 			taskGroups: parsed.taskGroups.map((group) => ({
-				id: "temp_group_id",
+				id: group.id || generateId("group"),
 				title: group.title,
-				description: group.description || group.title,
-				status: "pending" as const,
-				priority: group.priority || 1,
+				type: "task_group",
 				tasks: group.tasks.map((task) => ({
-					id: "temp_task_id",
-					groupId: "temp_group_id",
+					id: task.id || generateId("task"),
+					groupId: group.id,
 					title: task.title,
 					description: task.description || task.title,
 					status: "pending" as const,
-					priority: task.priority || 1,
-					dependencies: [],
+					priority: task.priority || (1 as TaskPriority),
+					dependencies: task.dependencies || [],
+					type: "task",
 				})),
 			})),
-			analysis: {
-				complexity: 0,
-				dependencies: [],
-			},
 			metadata: {
-				modelUsed: "",
-				timestamp: new Date().toISOString(),
-				planningDuration: 0,
+				complexity: 0,
+				dependencies: extractDependencies(parsed.taskGroups),
+				priority: 3 as TaskPriority,
 			},
 		};
 	} catch (error) {
@@ -116,53 +112,6 @@ function preprocessResponse(response: string): string {
 		// 1. 移除可能的 markdown 代码块标记和其他非 JSON 内容
 		let cleaned = response.replace(/```(?:json)?\n?([\s\S]*?)\n?```/g, "$1");
 
-		// // 3. 清理控制字符和无效字符
-		// cleaned = cleaned
-		// 	// 移除所有控制字符（除了空格和换行）
-		// 	.replace(/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, "")
-		// 	// 移除 BOM
-		// 	.replace(/^\uFEFF/, "")
-		// 	// 移除零宽字符
-		// 	.replace(/[\u200B-\u200D\uFEFF]/g, "")
-		// 	// 规范化换行符
-		// 	.replace(/\r\n?/g, "\n");
-
-		// // 4. 移除所有多余的引号和空格
-		// cleaned = cleaned
-		// 	// 移除行首行尾的引号和空格
-		// 	.replace(/^\s*"|"\s*$/gm, "")
-		// 	// 移除行中多余的引号
-		// 	.replace(/",\s*"/g, ",")
-		// 	// 移除属性值后的多余引号
-		// 	.replace(/:\s*"([^"]*)",?\s*$/gm, ': "$1",')
-		// 	// 移除数组元素间的多余引号
-		// 	.replace(/\[\s*"(\[{)/g, "[$1")
-		// 	.replace(/(\]})",\s*"/g, "$1,")
-		// 	// 移除多余的空格
-		// 	.replace(/\s+/g, " ");
-
-		// // 5. 重建正确的 JSON 结构
-		// cleaned = cleaned
-		// 	// 确保属性名有引号
-		// 	.replace(/([{,]\s*)(\w+)(\s*:)/g, '$1"$2"$3')
-		// 	// 确保字符串值有引号
-		// 	.replace(/:\s*([^",\s{}[\]]+)([,}])/g, ': "$1"$2')
-		// 	// 修复布尔值和数字
-		// 	.replace(/:\s*"(true|false|null|\d+)"([,}])/g, ": $1$2")
-		// 	// 修复数组
-		// 	.replace(/:\s*"(\[.*?\])"([,}])/g, ": $1$2")
-		// 	// 修复嵌套对象
-		// 	.replace(/:\s*"({.*?})"([,}])/g, ": $1$2");
-
-		// // 6. 最终清理
-		// cleaned = cleaned
-		// 	// 移除多余的逗号
-		// 	.replace(/,(\s*[}\]])/g, "$1")
-		// 	// 确保正确的空格
-		// 	.replace(/([{[,:])\s*/g, "$1 ")
-		// 	.replace(/\s*([}\]])/g, " $1");
-
-		// 7. 验证和格式化
 		try {
 			const parsed = JSON.parse(cleaned);
 			return JSON.stringify(parsed, null, 2);
@@ -202,22 +151,6 @@ function preprocessResponse(response: string): string {
 	}
 }
 
-function calculateTotalTime(
-	taskGroups: RawPlanningResponse["taskGroups"],
-): string {
-	const totalHours = taskGroups.reduce((total, group) => {
-		return (
-			total +
-			group.tasks.reduce((groupTotal, task) => {
-				const hours = parseTimeToHours(task.estimatedTime);
-				return groupTotal + hours;
-			}, 0)
-		);
-	}, 0);
-
-	return formatHours(totalHours);
-}
-
 function calculateComplexity(
 	taskGroups: RawPlanningResponse["taskGroups"],
 ): number {
@@ -241,20 +174,11 @@ function calculateComplexity(
 }
 
 function extractDependencies(taskGroups: RawPlanningResponse["taskGroups"]) {
-	const dependencies: Array<{
-		source: string;
-		target: string;
-		type: "blocking" | "optional" | "parallel";
-	}> = [];
-
+	const dependencies: string[] = [];
 	taskGroups.forEach((group) => {
 		group.tasks.forEach((task) => {
 			task.dependencies.forEach((depId) => {
-				dependencies.push({
-					source: depId,
-					target: task.id,
-					type: "blocking", // 默认为阻塞依赖
-				});
+				dependencies.push(depId);
 			});
 		});
 	});

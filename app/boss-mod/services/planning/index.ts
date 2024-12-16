@@ -1,42 +1,49 @@
-import {
-	type PlanningContext,
-	type PlanningResult,
-	type Task,
-	type TaskStatus,
-	type TaskGroup,
-} from "./types";
+import type { BaseTask, PlanningResult, TaskStatus } from "../../types";
+import type { ModelType } from "../../components/agent-control/AgentControlPanel";
 import { PlanningError } from "./errors";
 import { generatePlan, hasSeriousIssues, addMetadata } from "./llm";
 import { ReflectionService } from "./reflection";
 import { TaskManager } from "../tasks/manager";
 import { TaskQueueService } from "../tasks/queue";
 import { ExecutionAgent } from "../execution/agent";
-import { MemoryService } from "../memory/types";
+import type { MemoryService } from "../memory/types";
 import { EventEmitter } from "events";
 import { LLMService } from "@/app/services/llm/types";
 import { ClientLLMService } from "@/app/services/llm/client-service";
 import { useConcurrencyStore } from "../../stores/concurrency";
+import { generateId } from "../../utils/common";
+
+// 定义 Planning 相关类型
+export interface PlanningContext {
+	goal: string;
+	model: ModelType;
+	constraints?: {
+		background?: string;
+		audience?: string;
+		language?: string;
+		style?: string;
+	};
+}
+
+export interface Task extends BaseTask {
+	groupId: string;
+	subTasks?: Task[];
+}
 
 export class PlanningService extends EventEmitter {
 	private reflectionService: ReflectionService;
-	private taskManager: TaskManager;
-	private taskQueue: TaskQueueService;
-	private executionAgent: ExecutionAgent;
 	private currentPlan: PlanningResult | null = null;
-	private llmService: LLMService;
 	private taskIdCounter = 0;
 
-	constructor(private memoryService: MemoryService) {
+	constructor(
+		private memoryService: MemoryService,
+		private taskManager: TaskManager,
+		private executionAgent: ExecutionAgent,
+		private taskQueue: TaskQueueService,
+		private llmService: LLMService,
+	) {
 		super();
-		this.llmService = new ClientLLMService();
 		this.reflectionService = new ReflectionService(this.llmService);
-		this.taskManager = new TaskManager();
-		this.executionAgent = new ExecutionAgent(this.memoryService);
-		this.taskQueue = new TaskQueueService(
-			this.taskManager,
-			this.executionAgent,
-		);
-
 		this.setupEventListeners();
 	}
 
@@ -46,13 +53,18 @@ export class PlanningService extends EventEmitter {
 			this.updatePlanTaskStatus(task.id, task.status);
 		});
 
-		this.taskQueue.on("taskFailed", ({ task, error }) => {
-			console.error(`Task ${task.id} failed:`, error);
-			this.handleTaskFailure(task, error);
+		this.taskQueue.on("taskStarted", (task) => {
+			this.updatePlanTaskStatus(task.id, "running");
 		});
 
-		this.taskManager.on("taskCompleted", (task) => {
+		this.taskQueue.on("taskCompleted", (task) => {
+			this.updatePlanTaskStatus(task.id, "completed");
 			this.checkPlanCompletion();
+		});
+
+		this.taskQueue.on("taskFailed", ({ task, error }) => {
+			this.updatePlanTaskStatus(task.id, "failed");
+			this.handleTaskFailure(task, error);
 		});
 	}
 
@@ -70,7 +82,7 @@ export class PlanningService extends EventEmitter {
 			// 3. 反思和优化
 			const reflection = await this.reflectionService.reflect(initialPlan);
 
-			// 4. 如果需要，进行优化
+			// 4. 如果需要，进
 			let finalPlan = initialPlan;
 			if (reflection.confidence < 0.8 || hasSeriousIssues(reflection)) {
 				finalPlan = await this.reflectionService.refine(
@@ -79,7 +91,7 @@ export class PlanningService extends EventEmitter {
 				);
 			}
 
-			// 5. 注册任务到任务管理器
+			// 5. 注任务到任务管理器
 			this.registerTasks(finalPlan);
 
 			// 6. 添加元数据并保存当前计划
@@ -96,24 +108,23 @@ export class PlanningService extends EventEmitter {
 		console.log("[PlanningService] Registering tasks from plan:", plan);
 
 		plan.taskGroups.forEach((group) => {
-			console.log(`[PlanningService] Processing group ${group.id}`);
 			group.tasks.forEach((task) => {
-				console.log(
-					`[PlanningService] Registering task ${task.id} in group ${group.id}`,
-				);
-				const convertedTask: import("../tasks/types").Task = {
+				const convertedTask: Task = {
 					...task,
 					groupId: group.id,
-					status: task.status as import("../tasks/types").TaskStatus,
+					status: task.status as TaskStatus,
 				};
-				this.taskManager.addTask(convertedTask);
+
+				try {
+					this.taskManager.addTask(convertedTask);
+				} catch (error) {
+					console.error(
+						`[PlanningService] Failed to register task ${task.id}:`,
+						error,
+					);
+				}
 			});
 		});
-
-		console.log(
-			"[PlanningService] Current plan after registration:",
-			this.currentPlan,
-		);
 	}
 
 	// 批准任务
@@ -128,10 +139,7 @@ export class PlanningService extends EventEmitter {
 
 		try {
 			console.log(`[PlanningService] Found task:`, task);
-			await this.validateTaskApproval(task);
-
-			// 更新任务状态
-			this.taskManager.updateTaskStatus(task.id, "approved");
+			await this.approveSingleTask(task);
 			console.log(`[PlanningService] Task approved successfully`);
 		} catch (error) {
 			console.error(`[PlanningService] Task approval failed:`, error);
@@ -156,70 +164,55 @@ export class PlanningService extends EventEmitter {
 			const dependentTasks = this.findDependentTasks(taskId);
 			console.log(`[PlanningService] Found dependent tasks:`, dependentTasks);
 
-			// 更新任务状态
-			this.taskManager.updateTaskStatus(task.id, "rejected", { reason });
+			// 使用 rejectSingleTask 方法
+			await this.rejectSingleTask(task, reason);
 
-			// 级联更新依赖任务状态
+			// 通知依赖此任务的其他任务
 			for (const depTask of dependentTasks) {
-				this.taskManager.updateTaskStatus(depTask.id, "rejected", {
-					reason: `Dependency task ${task.id} was rejected`,
-					cascadeRejection: true,
-				});
+				await this.rejectSingleTask(
+					depTask,
+					`Dependency task ${task.id} was rejected`,
+				);
 			}
 
-			// 记录拒绝原因
-			await this.memoryService.storeMemory({
-				id: `${task.id}-rejection-${Date.now()}`,
-				type: "error",
-				content: reason || "Task rejected",
-				taskContext: {
-					taskId: task.id,
-					taskType: "rejection",
-					problemDomain: "task_management",
-					toolsUsed: [],
-				},
-				relationships: {
-					relatedTasks: dependentTasks.map((t) => t.id),
-					dependencies: task.dependencies,
-					concepts: ["task_rejection", "dependency_management"],
-				},
-				metadata: {
-					importance: 1,
-					useCount: 0,
-					lastAccessed: new Date().toISOString(),
-					successRate: 0,
-					tags: ["rejection", "task_management"],
-				},
-			});
+			console.log(
+				`[PlanningService] Task and dependencies rejected successfully`,
+			);
 		} catch (error) {
 			console.error(`[PlanningService] Task rejection failed:`, error);
-			throw error;
+			throw new Error(
+				`Failed to reject task: ${error instanceof Error ? error.message : "Unknown error"}`,
+			);
 		}
 	}
 
 	// 执行已批准的任务
 	async executeTask(taskId: string): Promise<void> {
+		console.log("[PlanningService] Executing task:", taskId);
 		const task = this.findTask(taskId);
-		if (!task) throw new Error(`Task ${taskId} not found`);
 
-		const currentConcurrency =
-			useConcurrencyStore.getState().currentConcurrency;
-		const runningTasks = this.taskQueue.getRunningTasks();
-
-		if (runningTasks.length >= currentConcurrency) {
-			console.log(
-				`[PlanningService] Max concurrency (${currentConcurrency}) reached, task queued`,
-			);
-			this.taskQueue.enqueueTask(task);
-			return;
+		if (!task) {
+			throw new Error(`Task ${taskId} not found`);
 		}
 
 		if (task.status !== "approved") {
-			throw new Error(`Task ${taskId} must be approved before execution`);
+			throw new Error(`Task ${taskId} is not approved`);
 		}
 
-		// 将任务加入执行队列
-		this.taskQueue.enqueueTask(task);
+		if (this.taskQueue.isTaskQueued(taskId)) {
+			console.log(`[PlanningService] Task ${taskId} is already queued`);
+			return;
+		}
+
+		// 更新任务状态为 running
+		this.updatePlanTaskStatus(taskId, "running");
+
+		// 转换为执行任务
+		const queueTask: Task = {
+			...task,
+			status: "running" as TaskStatus,
+		};
+		this.taskQueue.enqueueTask(queueTask);
 	}
 
 	// 验证任务是否可以被批准
@@ -227,7 +220,7 @@ export class PlanningService extends EventEmitter {
 		console.log(`[PlanningService] Validating task approval for ${task.id}`);
 		console.log(`[PlanningService] Dependencies:`, task.dependencies);
 
-		// 检查依赖任务是否已被批准
+		// 检查依赖任务被批准
 		const unapprovedDeps = task.dependencies.filter((depId) => {
 			const depTask = this.findTask(depId);
 			console.log(`[PlanningService] Checking dependency ${depId}:`, depTask);
@@ -259,7 +252,7 @@ export class PlanningService extends EventEmitter {
 			timestamp: new Date().toISOString(),
 		});
 
-		// 3. 通知依赖此任务的其他任务
+		// 3. 通依赖此任务的他任务
 		this.notifyDependentTasks(task.id, "failed");
 	}
 
@@ -268,7 +261,7 @@ export class PlanningService extends EventEmitter {
 		task: Task,
 		reason?: string,
 	): Promise<void> {
-		// 1. 记录拒绝原因
+		// 1. 记录拒原因
 		await this.memoryService.storeMemory({
 			id: `${task.id}-rejection-${Date.now()}`,
 			type: "error",
@@ -337,76 +330,74 @@ export class PlanningService extends EventEmitter {
 
 	// 暂停执行
 	pauseExecution(): void {
+		console.log("[PlanningService] Pausing execution");
 		this.taskQueue.pause();
 	}
 
 	// 恢复执行
 	resumeExecution(): void {
+		console.log("[PlanningService] Resuming execution");
 		this.taskQueue.resume();
 	}
 
 	private updatePlanTaskStatus(taskId: string, status: TaskStatus): void {
 		if (!this.currentPlan) return;
 
-		for (const group of this.currentPlan.taskGroups) {
-			const task = group.tasks.find((t) => t.id === taskId);
-			if (task) {
-				task.status = status;
-				break;
-			}
-		}
-	}
-
-	private findTask(taskId: string): Task | null {
-		if (!this.currentPlan) {
-			console.log("[PlanningService] No current plan available");
-			return null;
-		}
-
-		console.log(
-			`[PlanningService] Searching for task ${taskId} in plan:`,
-			this.currentPlan.taskGroups.map((g) => ({
-				groupId: g.id,
-				tasks: g.tasks.map((t) => t.id),
+		this.currentPlan = {
+			...this.currentPlan,
+			taskGroups: this.currentPlan.taskGroups.map((group) => ({
+				...group,
+				tasks: group.tasks.map((task) =>
+					task.id === taskId ? { ...task, status } : task,
+				),
 			})),
-		);
+		};
+
+		// 触发状态更新事件
+		this.emit("planStateUpdated", this.currentPlan);
+	}
+
+	private findTask(taskId: string): Task | undefined {
+		if (!this.currentPlan) return undefined;
 
 		for (const group of this.currentPlan.taskGroups) {
 			const task = group.tasks.find((t) => t.id === taskId);
 			if (task) {
-				console.log(`[PlanningService] Found task in group ${group.id}:`, task);
-				return task;
+				return {
+					...task,
+					groupId: group.id,
+				};
 			}
 		}
-
-		console.log(`[PlanningService] Task ${taskId} not found in any group`);
-		return null;
+		return undefined;
 	}
 
-	// 添加恢复计划的方法
+	// 恢复计划状态
 	restorePlan(plan: PlanningResult): void {
 		console.log("[PlanningService] Restoring plan:", plan);
+
+		// 设置当前计划
 		this.currentPlan = plan;
+
+		// 先清理现有任务
+		this.taskManager.clear();
+
 		this.registerTasks(plan);
+
+		// 验证恢复结果
+		const restoredTasks = this.taskManager.getAllTasks();
+		console.log(
+			"[PlanningService] Plan restoration complete. Tasks:",
+			restoredTasks,
+		);
 	}
 
-	// 修改 clear 方法
+	// 清理当前状态
 	clear(): void {
-		console.log("[PlanningService] Clearing current state");
 		this.currentPlan = null;
+		this.taskIdCounter = 0;
 		this.taskManager.clear();
 		this.taskQueue.clear();
-	}
-
-	// 生成唯一的任务组ID
-	private generateGroupId(): string {
-		return `group_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-	}
-
-	// 生成唯一的任务ID
-	private generateTaskId(): string {
-		this.taskIdCounter += 1;
-		return `task_${Date.now()}_${this.taskIdCounter}`;
 	}
 
 	// 重新分配任务ID
@@ -415,15 +406,11 @@ export class PlanningService extends EventEmitter {
 			...plan,
 			taskGroups: plan.taskGroups.map((group) => ({
 				...group,
-				// 按优先级排序任务（P1最高）
-				tasks: this.sortTasksByPriority([...group.tasks]).map((task) => ({
+				id: generateId("group"),
+				tasks: group.tasks.map((task) => ({
 					...task,
-					id: this.generateTaskId(),
-					// 暂存原始依赖关系
-					originalDependencies: [...task.dependencies],
-					dependencies: [], // 清空依赖，稍后重新建立
+					id: generateId("task"),
 				})),
-				id: this.generateGroupId(),
 			})),
 		};
 	}
@@ -440,70 +427,72 @@ export class PlanningService extends EventEmitter {
 			const bDeps = b.dependencies.length;
 			if (aDeps !== bDeps) return aDeps - bDeps;
 
-			// 如果依赖数也相同，保持原有顺序
+			// 如果依赖数也相同，保持原顺序
 			return 0;
 		});
 	}
 
 	// 重建依赖关系
 	private rebuildDependencies(plan: PlanningResult): PlanningResult {
-		// 建立原始ID到新ID的映射
 		const idMap = new Map<string, string>();
+
+		// 创建ID映射
 		plan.taskGroups.forEach((group) => {
 			group.tasks.forEach((task) => {
-				if ("originalDependencies" in task) {
+				if (task.id) {
 					idMap.set(task.id, task.id);
 				}
 			});
 		});
 
-		// 更新依赖关系，同时保持任务组内的排序
 		return {
 			...plan,
 			taskGroups: plan.taskGroups.map((group) => ({
 				...group,
-				tasks: this.sortTasksByPriority(
-					group.tasks.map((task) => {
-						const originalDeps =
-							"originalDependencies" in task
-								? (task.originalDependencies as string[])
-								: [];
-
-						return {
-							...task,
-							dependencies: originalDeps
-								.map((depId) => idMap.get(depId))
-								.filter((id): id is string => id !== undefined),
-						};
-					}),
-				),
+				tasks: group.tasks.map((task) => ({
+					...task,
+					dependencies: task.dependencies
+						.map((depId) => idMap.get(depId))
+						.filter((id): id is string => id !== undefined),
+				})),
 			})),
 		};
 	}
 
-	// 添加单个任务的批准和拒绝方法
+	// 修改任务批准方法
 	private async approveSingleTask(task: Task): Promise<void> {
 		console.log(`[PlanningService] Approving single task: ${task.id}`);
 		await this.validateTaskApproval(task);
+
+		// 确保任务已注册到 TaskManager
+		if (!this.taskManager.getTask(task.id)) {
+			console.log(
+				`[PlanningService] Task ${task.id} not found in TaskManager, registering...`,
+			);
+			const convertedTask: Task = {
+				...task,
+				status: "pending" as TaskStatus,
+			};
+			this.taskManager.addTask(convertedTask);
+		}
+
+		// 更新任务状态
 		this.taskManager.updateTaskStatus(task.id, "approved");
+		console.log(`[PlanningService] Task ${task.id} approved`);
+
+		// 验证状态更新
+		const updatedTask = this.taskManager.getTask(task.id);
+		console.log(`[PlanningService] Updated task state:`, updatedTask);
 	}
 
 	private async rejectSingleTask(task: Task, reason?: string): Promise<void> {
 		console.log(`[PlanningService] Rejecting single task: ${task.id}`);
 
-		// 找到所有依赖此任务的任务
-		const dependentTasks = this.findDependentTasks(task.id);
-
-		// 更新任务状态
+		// 新任务状态
 		this.taskManager.updateTaskStatus(task.id, "rejected", { reason });
-
-		// 级联更新依赖任务
-		for (const depTask of dependentTasks) {
-			await this.rejectSingleTask(
-				depTask,
-				`Dependency task ${task.id} was rejected`,
-			);
-		}
+		console.log(
+			`[PlanningService] Task ${task.id} rejected with reason: ${reason}`,
+		);
 	}
 
 	// 查找依赖指定任务的所有任务
@@ -531,12 +520,17 @@ export class PlanningService extends EventEmitter {
 		return result;
 	}
 
-	// 获取所有已批准未执行的任务
+	// 获取所有批准未执行的任务
 	getApprovedTasks(): Task[] {
 		if (!this.currentPlan) return [];
 
 		return this.currentPlan.taskGroups
-			.flatMap((group) => group.tasks)
+			.flatMap((group) =>
+				group.tasks.map((task) => ({
+					...task,
+					groupId: group.id,
+				})),
+			)
 			.filter(
 				(task) =>
 					task.status === "approved" && !this.taskQueue.isTaskQueued(task.id),
@@ -546,5 +540,47 @@ export class PlanningService extends EventEmitter {
 	// 检查任务是否在队列中
 	isTaskQueued(taskId: string): boolean {
 		return this.taskQueue.isTaskQueued(taskId);
+	}
+
+	// 添加调试方法
+	debugPlanState(): void {
+		console.log("[PlanningService] Current plan state:");
+		if (this.currentPlan) {
+			this.currentPlan.taskGroups.forEach((group) => {
+				console.log(`Group ${group.id}:`, {
+					tasks: group.tasks.map((task) => ({
+						id: task.id,
+						status: task.status,
+						title: task.title,
+						dependencies: task.dependencies,
+					})),
+				});
+			});
+		} else {
+			console.log("[PlanningService] No current plan");
+		}
+
+		// 输出任务队列状态
+		console.log(
+			"[PlanningService] TaskQueue state:",
+			this.taskQueue.getStatus(),
+		);
+	}
+
+	// 添加辅助方法
+	isTaskApproved(taskId: string): boolean {
+		return this.taskManager.isTaskApproved(taskId);
+	}
+
+	// 公共方法获取所有任务
+	getAllTasks(): Task[] {
+		if (!this.currentPlan) return [];
+
+		return this.currentPlan.taskGroups.flatMap((group) =>
+			group.tasks.map((task) => ({
+				...task,
+				groupId: group.id,
+			})),
+		);
 	}
 }

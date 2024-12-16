@@ -1,18 +1,12 @@
-import {
-	type TaskMemory,
-	type MemoryService,
-	type MemoryQuery,
-	type MemoryAnalytics,
-	type MemoryGraph,
-} from "./types";
 import { EventEmitter } from "events";
-
-interface MemoryCluster {
-	centroid: TaskMemory;
-	members: TaskMemory[];
-	commonConcepts: string[];
-	averageImportance: number;
-}
+import type {
+	TaskMemory,
+	MemoryQuery,
+	MemorySearchResult,
+	MemoryAnalytics,
+} from "../../types";
+import type { MemoryService, MemoryServiceEvents } from "./types";
+import { workspaceManager } from "../workspace/manager";
 
 interface GeneralizedConcept {
 	concept: string;
@@ -22,7 +16,15 @@ interface GeneralizedConcept {
 	confidence: number;
 }
 
+interface MemoryCluster {
+	centroid: TaskMemory;
+	members: TaskMemory[];
+	commonConcepts: string[];
+	averageImportance: number;
+}
+
 export class MemoryServiceImpl extends EventEmitter implements MemoryService {
+	private isInitialized = false;
 	private memories: Map<string, TaskMemory> = new Map();
 	private conceptIndex: Map<string, Set<string>> = new Map(); // concept -> memoryIds
 	private taskIndex: Map<string, Set<string>> = new Map(); // taskId -> memoryIds
@@ -30,50 +32,127 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 	constructor() {
 		super();
-		this.setupIndexes();
 	}
 
-	private setupIndexes() {
-		// 设置索引更新监听器
-		this.on("memoryAdded", (memory: TaskMemory) => this.indexMemory(memory));
-		this.on("memoryUpdated", (memory: TaskMemory) =>
-			this.reindexMemory(memory),
-		);
-		this.on("memoryDeleted", (id: string) => this.removeFromIndexes(id));
+	on<E extends keyof MemoryServiceEvents>(
+		event: E,
+		listener: MemoryServiceEvents[E],
+	): this {
+		return super.on(event, listener);
+	}
+
+	emit<E extends keyof MemoryServiceEvents>(
+		event: E,
+		...args: Parameters<MemoryServiceEvents[E]>
+	): boolean {
+		return super.emit(event, ...args);
+	}
+
+	getMemoryAnalytics(): Promise<MemoryAnalytics> {
+		throw new Error("Method not implemented.");
+	}
+
+	public async initialize(): Promise<void> {
+		if (this.isInitialized) {
+			console.warn("[MemoryService] Already initialized");
+			return;
+		}
+
+		console.log("[MemoryService] Initializing...");
+
+		const space = workspaceManager;
+		const state = await space.getState();
+
+		this.memories = new Map(state.memories.map((m: TaskMemory) => [m.id, m]));
+
+		// 只在首次初始化时设置事件监听器
+		this.setupEventListeners();
+
+		this.isInitialized = true;
+		this.emit("initialized");
+	}
+
+	public async dispose(): Promise<void> {
+		console.log("[MemoryService] Disposing...");
+
+		// 移除所有事件监听器
+		this.removeAllListeners();
+
+		// 清理数据
+		// await this.clear();
+
+		this.isInitialized = false;
+	}
+
+	public async clear(): Promise<void> {
+		console.log("[MemoryService] Clearing all memories...");
+
+		this.memories.clear();
+		this.conceptIndex.clear();
+		this.taskIndex.clear();
+		this.domainIndex.clear();
+
+		console.log("[MemoryService] About to emit memoryCleared event");
+		this.emit("memoryCleared");
+	}
+
+	private setupEventListeners(): void {
+		// 只移除特定的内部监听器
+		this.removeListener("memoryStored", this.indexMemory);
+		this.removeListener("memoryAdded", this.indexMemory);
+		this.removeListener("memoryUpdated", this.reindexMemory);
+		this.removeListener("memoryDeleted", this.removeFromIndexes);
+
+		// 重新添加内部监听器
+		this.on("memoryStored", this.indexMemory.bind(this));
+		this.on("memoryAdded", this.indexMemory.bind(this));
+		this.on("memoryUpdated", this.reindexMemory.bind(this));
+		this.on("memoryDeleted", this.removeFromIndexes.bind(this));
 	}
 
 	// 基础操作
 	async storeMemory(memory: Partial<TaskMemory>): Promise<void> {
-		// 确保必要的字段都存在
-		const fullMemory: TaskMemory = {
+		const fullMemory = this.createFullMemory(memory);
+
+		// 存储到内存中
+		this.memories.set(fullMemory.id, fullMemory);
+		this.indexMemory(fullMemory);
+		console.log(
+			"[MemoryService] About to emit memoryStored event:",
+			fullMemory,
+		);
+
+		// 触发事件
+		this.emit("memoryStored", fullMemory);
+	}
+
+	private createFullMemory(memory: Partial<TaskMemory>): TaskMemory {
+		return {
 			id: memory.id || `memory-${Date.now()}`,
 			type: memory.type || "error",
 			content: memory.content || "",
 			timestamp: memory.timestamp || new Date().toISOString(),
-			taskContext: memory.taskContext || {
-				taskId: "",
-				taskType: "",
-				problemDomain: "",
-				toolsUsed: [],
+			taskContext: {
+				taskId: memory.taskContext?.taskId || "",
+				taskGoal: memory.taskContext?.taskGoal || "",
+				taskType: memory.taskContext?.taskType || "",
+				problemDomain: memory.taskContext?.problemDomain || "",
+				toolsUsed: memory.taskContext?.toolsUsed || [],
 			},
-			relationships: memory.relationships || {
-				relatedTasks: [],
-				dependencies: [],
-				concepts: [],
+			relationships: {
+				relatedTasks: memory.relationships?.relatedTasks || [],
+				dependencies: memory.relationships?.dependencies || [],
+				concepts: memory.relationships?.concepts || [],
 			},
-			metadata: memory.metadata || {
-				importance: 1,
-				useCount: 0,
-				lastAccessed: new Date().toISOString(),
-				successRate: 0,
-				tags: [],
+			metadata: {
+				importance: memory.metadata?.importance || 0,
+				useCount: memory.metadata?.useCount || 0,
+				lastAccessed: memory.metadata?.lastAccessed || new Date().toISOString(),
+				successRate: memory.metadata?.successRate || 0,
+				tags: memory.metadata?.tags || [],
+				improvements: memory.metadata?.improvements || [],
 			},
 		};
-
-		// 存储记忆
-		this.memories.set(fullMemory.id, fullMemory);
-		this.indexMemory(fullMemory);
-		this.emit("memoryStored", fullMemory);
 	}
 
 	async retrieveMemory(id: string): Promise<TaskMemory | null> {
@@ -107,7 +186,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 	}
 
 	// 高级查询
-	async searchMemories(query: MemoryQuery): Promise<TaskMemory[]> {
+	async searchMemories(query: MemoryQuery): Promise<MemorySearchResult[]> {
 		let results = Array.from(this.memories.values());
 
 		// 应用过滤条件
@@ -140,17 +219,34 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 		if (query.tags?.length) {
 			results = results.filter((m) =>
-				query.tags!.some((tag) => m.metadata.tags.includes(tag)),
+				query.tags!.some((tag) => m.metadata?.tags?.includes(tag) || false),
 			);
 		}
 
 		if (query.importance !== undefined) {
 			results = results.filter(
-				(m) => m.metadata.importance >= query.importance!,
+				(m) => m.metadata?.importance! >= query.importance!,
 			);
 		}
 
-		return this.sortByRelevance(results);
+		return results.map((memory) => ({
+			memories: [memory],
+			relevance: this.calculateRelevance(memory, query),
+			source: this.determineSource(memory, query),
+		}));
+	}
+
+	private calculateRelevance(memory: TaskMemory, query: MemoryQuery): number {
+		// 实现相关度计算逻辑
+		return 1.0;
+	}
+
+	private determineSource(
+		memory: TaskMemory,
+		query: MemoryQuery,
+	): "domain" | "tags" | "taskType" {
+		// 实现来源判断逻辑
+		return "domain";
 	}
 
 	async findSimilarMemories(memory: TaskMemory): Promise<TaskMemory[]> {
@@ -197,12 +293,16 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		if (!memory) throw new Error(`Memory ${memoryId} not found`);
 
 		return {
-			useFrequency: memory.metadata.useCount,
-			successRate: memory.metadata.successRate,
-			lastAccessed: memory.metadata.lastAccessed,
-			relatedTasksCount: memory.relationships.relatedTasks.length,
-			conceptsUsed: memory.relationships.concepts,
-			importanceScore: memory.metadata.importance,
+			totalMemories: 1,
+			domainDistribution: { [memory.taskContext.problemDomain]: 1 },
+			conceptFrequency: memory.relationships.concepts.reduce(
+				(acc, concept) => {
+					acc[concept] = 1;
+					return acc;
+				},
+				{} as Record<string, number>,
+			),
+			averageImportance: memory.metadata?.importance || 0,
 		};
 	}
 
@@ -220,62 +320,19 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		return Array.from(directConcepts);
 	}
 
-	async getMemoryGraph(memoryId: string): Promise<MemoryGraph> {
-		const memory = await this.retrieveMemory(memoryId);
-		if (!memory) throw new Error(`Memory ${memoryId} not found`);
-
-		const nodes = new Map<string, MemoryGraph["nodes"][0]>();
-		const edges = new Set<string>();
-
-		// 添加中心节点
-		nodes.set(memory.id, {
-			id: memory.id,
-			type: memory.type,
-			importance: memory.metadata.importance,
-		});
-
-		// 添加相关记忆
-		const relatedMemories = await this.findSimilarMemories(memory);
-		relatedMemories.forEach((m) => {
-			nodes.set(m.id, {
-				id: m.id,
-				type: m.type,
-				importance: m.metadata.importance,
-			});
-
-			// 添加边
-			const edgeKey = `${memory.id}-${m.id}`;
-			if (!edges.has(edgeKey)) {
-				edges.add(edgeKey);
-			}
-		});
-
-		return {
-			nodes: Array.from(nodes.values()),
-			edges: Array.from(edges).map((key) => {
-				const [source, target] = key.split("-");
-				return {
-					source,
-					target,
-					relationship: "related",
-					strength: this.calculateRelationshipStrength(source, target),
-				};
-			}),
-		};
-	}
-
 	// 私有辅助方法
 	private async updateAccessMetadata(memory: TaskMemory): Promise<void> {
 		await this.updateMemory(memory.id, {
 			metadata: {
 				...memory.metadata,
-				useCount: memory.metadata.useCount + 1,
+				useCount: memory.metadata?.useCount! + 1,
 				lastAccessed: new Date().toISOString(),
 			},
 		});
 	}
 
 	private indexMemory(memory: TaskMemory): void {
+		// console.log("[MemoryService] Indexing memory:", memory);
 		// 索引概念
 		memory.relationships.concepts.forEach((concept) => {
 			const memoryIds = this.conceptIndex.get(concept) || new Set();
@@ -376,7 +433,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 	private calculateMemoryDecay(memory: TaskMemory): number {
 		const now = Date.now();
-		const lastAccessed = new Date(memory.metadata.lastAccessed).getTime();
+		const lastAccessed = new Date(memory.metadata?.lastAccessed!).getTime();
 		const daysSinceLastAccess = (now - lastAccessed) / (1000 * 60 * 60 * 24);
 
 		// 使用指数衰减函数
@@ -390,22 +447,29 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 			const decayB = this.calculateMemoryDecay(b);
 
 			const scoreA =
-				(a.metadata.importance * 0.4 +
-					a.metadata.useCount * 0.3 +
-					a.metadata.successRate * 0.3) *
+				(a.metadata?.importance! * 0.4 +
+					a.metadata?.useCount! * 0.3 +
+					a.metadata?.successRate! * 0.3) *
 				decayA;
 
 			const scoreB =
-				(b.metadata.importance * 0.4 +
-					b.metadata.useCount * 0.3 +
-					b.metadata.successRate * 0.3) *
+				(b.metadata?.importance! * 0.4 +
+					b.metadata?.useCount! * 0.3 +
+					b.metadata?.successRate! * 0.3) *
 				decayB;
 
 			return scoreB - scoreA;
 		});
 	}
 
-	async consolidateMemories(domain: string): Promise<MemoryCluster[]> {
+	async consolidateMemories(domain: string): Promise<void> {
+		const clusters = await this.createMemoryClusters(domain);
+		clusters.forEach((cluster) => {
+			this.processCluster(cluster);
+		});
+	}
+
+	private async createMemoryClusters(domain: string): Promise<MemoryCluster[]> {
 		const domainMemories = Array.from(this.memories.values()).filter(
 			(m) => m.taskContext.problemDomain === domain,
 		);
@@ -421,7 +485,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 				centroid: memory,
 				members: [memory],
 				commonConcepts: [...memory.relationships.concepts],
-				averageImportance: memory.metadata.importance,
+				averageImportance: memory.metadata?.importance || 0,
 			};
 
 			// 找到相似的记忆
@@ -440,8 +504,10 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 					// 更新平均重要性
 					cluster.averageImportance =
-						cluster.members.reduce((acc, m) => acc + m.metadata.importance, 0) /
-						cluster.members.length;
+						cluster.members.reduce(
+							(acc, m) => acc + (m.metadata?.importance || 0),
+							0,
+						) / cluster.members.length;
 				}
 			}
 
@@ -450,6 +516,10 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		}
 
 		return clusters;
+	}
+
+	private processCluster(cluster: MemoryCluster): void {
+		// 处理聚类的逻辑
 	}
 
 	async generalizeKnowledge(concepts: string[]): Promise<GeneralizedConcept[]> {
@@ -510,7 +580,27 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		// 基于样本大小计算置信度
 		return Math.min(0.3 + sampleSize * 0.1, 1.0);
 	}
+
+	async pruneMemories(): Promise<void> {
+		// 实现���忆清理逻辑
+		const now = Date.now();
+		const oldMemories = Array.from(this.memories.values()).filter((memory) => {
+			const age = now - new Date(memory.timestamp).getTime();
+			return age > 30 * 24 * 60 * 60 * 1000; // 30天
+		});
+
+		oldMemories.forEach((memory) => {
+			this.memories.delete(memory.id);
+		});
+	}
 }
 
-// 导出默认实例
+// 创建单例实例
 export const memoryService = new MemoryServiceImpl();
+
+// 确保在应用退出时进行清理
+// if (typeof window !== "undefined") {
+// 	window.addEventListener("beforeunload", () => {
+// 		memoryService.dispose();
+// 	});
+// }

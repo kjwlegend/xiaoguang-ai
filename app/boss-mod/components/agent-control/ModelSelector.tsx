@@ -8,21 +8,22 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 
-type ModelType = (typeof MODEL_OPTIONS)[number]["value"];
+import type { ModelType } from "./AgentControlPanel";
 
+// 定义模型选项
 const MODEL_OPTIONS = [
-	{ value: "gpt-4o", label: "GPT-4o" },
-	{ value: "doubao-pro-32k", label: "豆包" },
-	{ value: "deepseek-chat", label: "DeepSeek" },
+	{ value: "gpt-4o" as ModelType, label: "GPT-4o" },
+	{ value: "doubao-pro-32k" as ModelType, label: "豆包" },
+	{ value: "deepseek-chat" as ModelType, label: "DeepSeek" },
 ] as const;
 
 interface ModelSelectorProps {
 	planningModel: ModelType;
 	memoryModel: ModelType;
 	actionModel: ModelType;
-	onPlanningModelChange: (value: ModelType) => void;
-	onMemoryModelChange: (value: ModelType) => void;
-	onActionModelChange: (value: ModelType) => void;
+	onPlanningModelChange: (model: ModelType) => void;
+	onMemoryModelChange: (model: ModelType) => void;
+	onActionModelChange: (model: ModelType) => void;
 }
 
 export function ModelSelector({

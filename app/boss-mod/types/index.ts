@@ -1,101 +1,77 @@
-export interface ActionNode {
+import { Tool } from "../services/tools/types";
+
+// 基础类型
+export type TaskStatus =
+	| "pending"
+	| "processing"
+	| "completed"
+	| "failed"
+	| "approved"
+	| "blocked"
+	| "rejected"
+	| "running"
+	| "paused"
+	| "blocked";
+export type TaskType = "task" | "task_group";
+export type TaskPriority = 1 | 2 | 3 | 4 | 5;
+
+type Dependencies = string[];
+
+interface MetaData {
+	type?: string;
+	estimatedTime?: string;
+	domain?: string;
+	parentId?: string;
+	complexity?: number;
+	priority?: TaskPriority;
+	language?: string;
+	style?: string;
+	tags?: string[];
+	order?: number;
+	dependencies?: Dependencies;
+}
+// 任务基础接口
+export interface BaseTask {
 	id: string;
-	taskId: string; // 关联的任务ID
-	taskContent: string; // 任务内容
-	status: "running" | "completed" | "failed";
-	timestamp: string;
-	steps: ActionStep[]; // 执行步骤
+	title: string;
+	description: string;
+	type: TaskType;
+	status: TaskStatus;
+	priority: TaskPriority;
+	dependencies: Dependencies;
+	metadata?: MetaData;
 }
 
-export interface ActionStep {
-	id: string;
-	type: ActionType;
+export interface ThoughtNode extends BaseTask {
 	content: string;
 	timestamp: string;
-	status: "running" | "completed" | "failed";
-	metadata?: {
-		llmResponse?: {
-			thought?: string;
-			reasoning?: string;
-			criticism?: string;
-			plan?: string;
-		};
-		functionCall?: {
-			name: string;
-			arguments: Record<string, any>;
-			result?: any;
-		};
-		toolName?: string;
-		memoryId?: string;
-		result?: string;
-		error?: string;
-	};
-}
-
-export interface ThoughtNode {
-	id: string;
-	type: "thought" | "task" | "task_group";
-	content: string;
-	timestamp: string;
-	status?: "pending" | "approved" | "rejected";
-	metadata?: {
-		estimatedTime?: string;
-		priority?: number;
-		dependencies?: string[];
-	};
 	children?: ThoughtNode[];
 }
 
-export interface TaskGroup {
-	id: string;
-	title: string;
-	description: string;
-	status: "pending" | "approved" | "in_progress" | "completed";
-	priority: number;
-	estimatedTime?: string;
-	tasks: Task[];
-	createdAt: string;
-	updatedAt: string;
-}
-
-export interface Task {
-	id: string;
-	title: string;
-	description: string;
-	status: "pending" | "approved" | "in_progress" | "completed" | "blocked";
-	priority: number;
-	estimatedTime?: string;
+// Planning 相关类型
+export interface PlanningTask extends BaseTask {
 	groupId: string;
-	dependencies: string[];
-	subTasks?: Task[];
+	subTasks?: PlanningTask[];
 }
 
-export interface ThinkingSession {
-	id: string;
-	goal: string;
-	status: "thinking" | "paused" | "completed";
-	thoughts: ThoughtNode[];
-	currentTaskGroup?: TaskGroup;
+export interface PlanningResult {
+	taskGroups: Array<{
+		id: string;
+		title: string;
+		tasks: PlanningTask[];
+	}>;
+	metadata: MetaData;
 }
 
-export const TASK_GROUP_TYPES = [
-	{ value: "feature", label: "能开发" },
-	{ value: "bug", label: "问题修复" },
-	{ value: "optimization", label: "性能优化" },
-	{ value: "research", label: "技术调研" },
-] as const;
+// 记忆相关
 
-export type TaskGroupType = (typeof TASK_GROUP_TYPES)[number]["value"];
-
-export type ActionType =
-	| "execute" // 普通执行
-	| "replan" // 重新规划
-	| "use_tool" // 调用工具
-	| "save_memory" // 保存记忆
-	| "evaluate" // 评估成果
-	| "output"; // ���出成果
-
-export type MemoryType = "experience" | "solution" | "error" | "concept";
+export type MemoryType =
+	| "experience" // 经验记忆
+	| "solution" // 解决方案
+	| "error" // 错误记录
+	| "concept" // 概念知识
+	| "reflection" // 反思总结
+	| "validation"; // 验证结果
 
 export interface TaskMemory {
 	id: string;
@@ -105,6 +81,7 @@ export interface TaskMemory {
 	taskContext: {
 		taskId: string;
 		taskType: string;
+		taskGoal: string;
 		problemDomain: string;
 		toolsUsed: string[];
 	};
@@ -113,15 +90,21 @@ export interface TaskMemory {
 		dependencies: string[];
 		concepts: string[];
 	};
-	metadata: {
-		importance: number;
-		useCount: number;
-		lastAccessed: string;
-		successRate: number;
-		tags: string[];
+	metadata?: {
+		tags?: string[];
+		importance?: number;
+		useCount?: number;
+		lastAccessed?: string;
+		successRate?: number;
+		improvements?: Array<{
+			type: "process" | "output" | "efficiency";
+			description: string;
+			priority: "high" | "medium" | "low";
+		}>;
 	};
 }
 
+// Memory 相关类型
 export interface MemoryQuery {
 	taskType?: string;
 	domain?: string;
@@ -132,4 +115,80 @@ export interface MemoryQuery {
 	};
 	tags?: string[];
 	importance?: number;
+}
+
+export interface MemorySearchResult {
+	memories: TaskMemory[];
+	relevance: number;
+	source: "domain" | "tags" | "taskType";
+}
+
+export interface MemoryAnalytics {
+	totalMemories: number;
+	domainDistribution: Record<string, number>;
+	conceptFrequency: Record<string, number>;
+	averageImportance: number;
+}
+
+// Action 相关类型
+export type ActionType =
+	| "execute"
+	| "use_tool"
+	| "save_memory"
+	| "reflection"
+	| "output";
+
+export interface ActionStep {
+	id: string;
+	taskId: string;
+	type: ActionType;
+	content: string;
+	timestamp: string;
+	status: TaskStatus;
+	llmResponse?: string;
+	input?: Record<string, any>;
+	tools?: string[];
+	toolResponse?: {
+		toolName?: string;
+		toolResponse?: string;
+	};
+	functionCall?: {
+		name: string;
+		arguments: Record<string, any>;
+		result: any;
+	};
+	reflectionResponse?: {
+		thought?: string;
+		reasoning?: string;
+		plan?: string;
+	};
+	expectedOutcome?: string;
+	metadata?: {
+		memoryId?: string;
+		startTime?: number;
+		endTime?: number;
+		duration?: number;
+		attempts?: number;
+		fromCache?: boolean;
+		validation?: {
+			isValid: boolean;
+			reason: string;
+		};
+		error?: string;
+	};
+	_toolsMap?: Record<string, Tool>;
+}
+
+export interface ActionNode {
+	id: string;
+	taskId: string;
+	taskContent: string;
+	status: TaskStatus;
+	timestamp: string;
+	steps: ActionStep[];
+	metadata?: {
+		duration?: number;
+		result?: any;
+		error?: string;
+	};
 }

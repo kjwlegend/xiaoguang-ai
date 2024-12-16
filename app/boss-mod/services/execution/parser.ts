@@ -1,19 +1,14 @@
-import { type ExecutionStep } from "./types";
+import { ActionStep } from "../../types";
 
 interface AnalysisResult {
-	plan: ExecutionStep[];
+	plan: ActionStep[];
 	requiredTools: string[];
 	estimatedSteps: number;
 }
 
-export function parseAnalysisResponse(content: string): {
-	plan: ExecutionStep[];
-	requiredTools: string[];
-	estimatedSteps: number;
-} {
+export function parseAnalysisResponse(content: string): AnalysisResult {
 	try {
 		console.log("\n=== Analysis Response Parsing Started ===");
-		console.log("Raw Content:", content);
 
 		// 1. 尝试从响应中提取 JSON
 		const jsonMatch =
@@ -24,7 +19,6 @@ export function parseAnalysisResponse(content: string): {
 			console.error("Content format:", content.slice(0, 100) + "...");
 			throw new Error("Invalid response format: No JSON found");
 		}
-		console.log("✅ JSON Pattern Found");
 
 		// 2. 解析 JSON
 		const jsonContent = jsonMatch[1] || jsonMatch[0];
@@ -32,36 +26,26 @@ export function parseAnalysisResponse(content: string): {
 
 		const parsed = JSON.parse(jsonContent);
 		console.log("✅ JSON Parsed Successfully");
-		console.log("Parsed Structure:", {
-			hasPlan: !!parsed.plan,
-			planLength: parsed.plan?.length,
-			hasTools: !!parsed.requiredTools,
-			hasSteps: !!parsed.estimatedSteps,
-		});
 
 		// 3. 验证必要字段
 		if (!parsed.plan || !Array.isArray(parsed.plan)) {
-			console.error("❌ Plan Validation Failed");
-			console.error("Parsed Content:", parsed);
 			throw new Error("Invalid plan structure");
 		}
 		console.log("✅ Plan Structure Valid");
 
-		// 4. 转换并验证每个步骤
+		// 4. 转换���验证每个步骤
 		console.log("\n=== Processing Steps ===");
 		const plan = parsed.plan.map((step: any, index: number) => {
-			console.log(`\nProcessing Step ${index + 1}:`);
-			console.log("Original Step:", step);
-
-			const processedStep = {
+			const processedStep: ActionStep = {
 				id: step.id || `step-${index + 1}`,
-				type: step.type || "action",
-				action: step.action,
+				taskId: step.taskId || "",
+				type: step.type || "execute",
+				content: step.action,
 				status: "pending",
 				input: step.input || {},
-				output: null,
 				tools: step.tools || [],
 				expectedOutcome: step.expectedOutcome,
+				timestamp: new Date().toISOString(),
 			};
 
 			console.log("Processed Step:", processedStep);
@@ -74,7 +58,6 @@ export function parseAnalysisResponse(content: string): {
 			requiredTools: parsed.requiredTools || [],
 			estimatedSteps: parsed.estimatedSteps || plan.length,
 		};
-		console.log("Final Output:", result);
 		console.log("=== Analysis Response Parsing Completed ===\n");
 
 		return result;
@@ -137,7 +120,7 @@ export function parseReflectionResponse(content: string): ReflectionResult {
 		const parsed = JSON.parse(jsonMatch[1] || jsonMatch[0]);
 		console.log("✅ JSON Parsed Successfully");
 
-		// 3. 验证必要字段
+		// 3. 验证必要字���
 		const requiredFields = [
 			"success",
 			"quality",

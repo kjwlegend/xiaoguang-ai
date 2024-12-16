@@ -15,6 +15,8 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 	const [state, setState] = useState<WorkspaceState>({
+		goal: "",
+		status: "thinking",
 		thoughts: [],
 		memories: [],
 		actions: [],

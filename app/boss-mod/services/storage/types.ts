@@ -1,3 +1,13 @@
+// First, define the event types
+type StorageEvent = "error" | "change" | "ready";
+
+// Then define the event map
+export interface StorageEventMap {
+	error: Error;
+	change: void;
+	ready: void;
+}
+
 export interface StorageOptions {
 	namespace?: string;
 	expireIn?: number; // 过期时间(ms)

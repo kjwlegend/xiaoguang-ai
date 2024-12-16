@@ -1,17 +1,33 @@
 import { openDB, type IDBPDatabase } from "idb";
-import { type StorageService, type StorageOptions } from "./types";
-
+import {
+	type StorageService,
+	type StorageOptions,
+	StorageEventMap,
+} from "./types";
+import { EventEmitter } from "events";
 const DB_NAME = "boss-mod-storage";
 const DB_VERSION = 1;
 
-export class IndexedDBStorage implements StorageService {
+interface StoredFile {
+	path: string;
+	content: string | Blob;
+	lastModified: number;
+}
+
+export class IndexedDBStorage extends EventEmitter implements StorageService {
 	private db: Promise<IDBPDatabase>;
 
 	constructor() {
+		super();
 		this.db = this.initDB();
 	}
-
-	private async initDB() {
+	on<E extends keyof StorageEventMap>(
+		event: E,
+		listener: (data: StorageEventMap[E]) => void,
+	): this {
+		return super.on(event, listener);
+	}
+	public async initDB() {
 		return openDB(DB_NAME, DB_VERSION, {
 			upgrade(db: IDBPDatabase) {
 				// 文件存储
@@ -65,8 +81,8 @@ export class IndexedDBStorage implements StorageService {
 
 		const files = await store.getAll();
 		return files
-			.map((f) => f.path)
-			.filter((path) => !prefix || path.startsWith(prefix));
+			.map((f: StoredFile) => f.path)
+			.filter((path: string) => !prefix || path.startsWith(prefix));
 	}
 
 	async setState(key: string, value: any): Promise<void> {

@@ -1,6 +1,12 @@
-import { type PlanningPrompt } from "./types";
+interface PromptParams {
+	goal: string;
+	context?: string;
+	constraints?: string[];
+	examples?: string[];
+}
+import { type PlanningResult } from "@/app/boss-mod/types";
 
-export function generatePrompt(params: PlanningPrompt): string {
+export function generatePrompt(params: PromptParams): string {
 	return `
 作为一个专业的技术规划助手，请帮助分析和规划以下目标：
 
@@ -38,4 +44,41 @@ ${params.constraints ? `约束条件：\n${params.constraints.join("\n")}\n` : "
 
 ${params.examples ? `参考示例：\n${params.examples.join("\n")}\n` : ""}
 `;
+}
+
+export function generateReflectionPrompt(plan: PlanningResult): string {
+	return `作为一个专业的技术规划评审，请对以下项目计划进行深入分析和反思：
+
+计划内容：
+${JSON.stringify(plan, null, 2)}
+
+请从以下几个方面进行分析：
+
+1. 任务依赖关系是否合理
+3. 任务粒度是否适中
+4. 是否覆盖所有必要环节
+5. 整体复杂度是否可控
+
+输出格式：
+{
+"issues": [
+  {
+    "type": "dependency|estimation|coverage|complexity",
+    "severity": "low|medium|high",
+    "description": "string",
+    "relatedTasks": ["taskId"]
+  }
+],
+"suggestions": [
+  {
+    "type": "split|merge|reorder|reestimate",
+    "description": "string",
+    "tasks": ["taskId"],
+    "suggestion": "string"
+  }
+],
+"confidence": number
+}
+
+请确保分析深入且建议具有可操作性。`;
 }

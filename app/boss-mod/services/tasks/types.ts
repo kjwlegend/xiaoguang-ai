@@ -1,41 +1,17 @@
-import { TaskMemory } from "../memory/types";
+import type { BaseTask } from "../../types";
+import type { TaskStatus } from "../../types";
 
-export type TaskStatus =
-	| "pending"
-	| "approved"
-	| "rejected"
-	| "completed"
-	| "failed"
-	| "blocked"
-	| "processing";
-
-export interface Task {
-	id: string;
-	groupId?: string;
-	title: string;
-	description: string;
-	status: TaskStatus;
-	priority: number;
-	dependencies: string[];
-	metadata?: {
-		type?: string;
-		domain?: string;
-		estimatedTime?: string;
-		[key: string]: any;
-	};
+export interface Task extends BaseTask {
+	groupId: string;
+	subTasks?: Task[];
 }
 
 export interface QueuedTask extends Task {
+	status: TaskStatus;
 	startTime?: number;
 	endTime?: number;
-	attempts?: number;
+	attempts: number;
 	error?: Error;
-}
-
-export interface TaskQueue {
-	tasks: QueuedTask[];
-	status: "idle" | "processing" | "paused";
-	currentTaskId?: string;
 }
 
 export interface TaskEventMap {
@@ -43,6 +19,8 @@ export interface TaskEventMap {
 	taskUpdated: Task;
 	taskCompleted: Task;
 	taskFailed: { task: Task; error: Error };
-	memoryAdded: { taskId: string; memory: TaskMemory };
+	memoryAdded: { taskId: string; memory: any };
 	cleared: void;
+	initialized: void;
+	tasksRestored: void;
 }

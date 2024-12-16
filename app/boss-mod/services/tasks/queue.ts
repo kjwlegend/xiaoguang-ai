@@ -1,8 +1,9 @@
-import { type QueuedTask, type TaskStatus, type TaskEventMap } from "./types";
+import { type QueuedTask, type TaskEventMap } from "./types";
 import { type Task } from "./types";
 import { EventEmitter } from "events";
 import { TaskManager } from "./manager";
 import { ExecutionAgent } from "../execution/agent";
+import { type TaskStatus } from "../../types";
 
 interface QueueEventMap {
 	taskAdded: Task;
@@ -14,10 +15,24 @@ interface QueueEventMap {
 	queueCleared: void;
 }
 
+export interface TaskQueueState {
+	queue: QueuedTask[];
+	status: "idle" | "processing" | "paused";
+	currentTask: QueuedTask | null;
+	pendingTasks: QueuedTask[];
+	processingTasks: QueuedTask[];
+	completedTasks: QueuedTask[];
+	failedTasks: QueuedTask[];
+}
+
 export class TaskQueueService extends EventEmitter {
 	private queue: QueuedTask[] = [];
 	private status: "idle" | "processing" | "paused" = "idle";
 	private currentTask: QueuedTask | null = null;
+	private pendingTasks: QueuedTask[] = [];
+	private processingTasks: QueuedTask[] = [];
+	private completedTasks: QueuedTask[] = [];
+	private failedTasks: QueuedTask[] = [];
 
 	constructor(
 		private taskManager: TaskManager,
@@ -37,8 +52,9 @@ export class TaskQueueService extends EventEmitter {
 		});
 	}
 
-	// 添加已批准的任务到队列
+	// 添加已批准的��务到队列
 	enqueueTask(task: Task): void {
+		console.log("[TaskQueue] Enqueueing task:", task);
 		const queuedTask: QueuedTask = {
 			...task,
 			status: "pending",
@@ -47,68 +63,85 @@ export class TaskQueueService extends EventEmitter {
 			attempts: 0,
 		};
 
-		// 检查依赖关系，需要处理带前缀的任务ID
-		const missingDependencies = task.dependencies.filter((depId) => {
-			// 添加前缀进行检查
+		// 检查依赖关系
+		const missingDependencies = task.dependencies.filter((depId: string) => {
 			const prefixedDepId = depId.startsWith("T-") ? depId : `T-${depId}`;
 			return !this.queue.some((t) => t.id === depId || t.id === prefixedDepId);
 		});
 
 		if (missingDependencies.length > 0) {
-			throw new Error(
+			const error = new Error(
 				`Task ${task.id} has missing dependencies: ${missingDependencies.join(", ")}`,
 			);
+			console.error("[TaskQueue] Task dependency error:", error);
+			throw error;
 		}
 
 		this.queue.push(queuedTask);
 		this.emit("taskAdded", queuedTask);
+		console.log("[TaskQueue] Task added to queue:", queuedTask);
 
+		// 如果队列是空闲的，立即开始处理
 		if (this.status === "idle") {
+			console.log("[TaskQueue] Queue is idle, starting task processing");
 			this.processNextTask();
+		} else {
+			console.log("[TaskQueue] Queue is busy, task will be processed later");
 		}
 	}
 
 	// 处理下一个任务
 	async processNextTask(): Promise<void> {
 		if (this.status === "paused" || this.status === "processing") {
+			console.log("[TaskQueue] Queue is paused or processing, skipping");
 			return;
 		}
 
 		const nextTask = this.queue.find((task) => task.status === "pending");
 		if (!nextTask) {
+			console.log("[TaskQueue] No pending tasks found");
 			this.status = "idle";
 			this.emit("queueEmpty");
 			return;
 		}
 
 		try {
+			console.log("[TaskQueue] Starting execution of task:", nextTask);
+
 			// 更新任务状态为执行中
 			this.status = "processing";
 			this.currentTask = nextTask;
-			nextTask.status = "processing"; // 设置任务状态为执行中
+			nextTask.status = "processing";
 			nextTask.startTime = Date.now();
 
-			// 通知任务状态变更
-			this.emit("taskStatusChanged", {
-				taskId: nextTask.id,
-				status: "processing",
-			});
+			// 通知任务管理器状态变更
+			this.taskManager.updateTaskStatus(nextTask.id, "processing");
 
 			// 执行任务
-			await this.executionAgent.execute(nextTask);
+			console.log("[TaskQueue] Calling ExecutionAgent.execute");
+			const result = await this.executionAgent.execute(nextTask);
+			console.log("[TaskQueue] Execution result:", result);
 
 			// 更新任务状态为完成
 			nextTask.status = "completed";
 			nextTask.endTime = Date.now();
+			this.taskManager.updateTaskStatus(nextTask.id, "completed");
 			this.emit("taskCompleted", nextTask);
 		} catch (error) {
+			console.error("[TaskQueue] Task execution failed:", error);
 			// 更新任务状态为失败
 			nextTask.status = "failed";
 			nextTask.endTime = Date.now();
+			this.taskManager.updateTaskStatus(nextTask.id, "failed", {
+				error: error instanceof Error ? error.message : String(error),
+			});
 			this.emit("taskFailed", { task: nextTask, error: error as Error });
 		} finally {
 			this.currentTask = null;
 			this.status = "idle";
+			console.log(
+				"[TaskQueue] Task processing completed, checking for next task",
+			);
 			this.processNextTask();
 		}
 	}
@@ -119,7 +152,7 @@ export class TaskQueueService extends EventEmitter {
 			this.queue.find((task) => {
 				if (task.status !== "pending") return false;
 				if (task.attempts && task.attempts >= 3) return false;
-				return task.dependencies.every((depId) =>
+				return task.dependencies.every((depId: string) =>
 					this.taskManager.isTaskCompleted(depId),
 				);
 			}) || null
@@ -147,19 +180,19 @@ export class TaskQueueService extends EventEmitter {
 
 	// 暂停队列处理
 	pause(): void {
+		console.log("[TaskQueue] Pausing queue processing");
 		if (this.status !== "paused") {
 			this.status = "paused";
 			this.emit("queuePaused");
-			console.log("[TaskQueue] Queue paused");
 		}
 	}
 
 	// 恢复队列处理
 	resume(): void {
+		console.log("[TaskQueue] Resuming queue processing");
 		if (this.status === "paused") {
 			this.status = "idle";
 			this.emit("queueResumed");
-			console.log("[TaskQueue] Queue resumed");
 			this.processNextTask();
 		}
 	}
@@ -199,5 +232,17 @@ export class TaskQueueService extends EventEmitter {
 	// 添加获取正在运行的任务方法
 	getRunningTasks(): QueuedTask[] {
 		return this.queue.filter((task) => task.status === "processing");
+	}
+
+	restoreState(state: TaskQueueState): void {
+		this.queue = state.queue;
+		this.status = state.status;
+		this.currentTask = state.currentTask;
+		this.pendingTasks = state.pendingTasks;
+		this.processingTasks = state.processingTasks;
+		this.completedTasks = state.completedTasks;
+		this.failedTasks = state.failedTasks;
+
+		this.emit("queueRestored", undefined);
 	}
 }

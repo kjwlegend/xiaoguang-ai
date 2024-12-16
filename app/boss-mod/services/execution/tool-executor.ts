@@ -8,6 +8,10 @@ import { type ExecutionContext, type ToolExecutor } from "./types";
 import { toolRegistry } from "../tools/registry";
 
 export class ToolExecutorImpl implements ToolExecutor {
+	async initialize(): Promise<void> {
+		// 初始化工具执行器
+	}
+
 	async getAvailableTools(): Promise<Record<string, Tool>> {
 		const tools = toolRegistry.list();
 		return tools.reduce(

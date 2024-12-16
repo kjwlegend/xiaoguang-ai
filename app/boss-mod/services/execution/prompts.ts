@@ -1,30 +1,74 @@
 import { type Task } from "../tasks/types";
 import { type Tool } from "../tools/types";
+import { type TaskMemory } from "../../types";
 
-export const ANALYSIS_PROMPT = (task: Task, availableTools: Tool[]) => `
+export const ANALYSIS_PROMPT = (
+	task: Task,
+	tools: Tool[],
+	recentMemories: TaskMemory[],
+) => `
 You are an AI agent tasked with analyzing and creating an execution plan.
+Analyze the following task and break it down into executable steps.
 
-Task Description: ${task.description}
-Task Type: ${task.metadata?.type || "general"}
-Domain: ${task.metadata?.domain || "general"}
+Task Description:
+${task.description}
 
 Available Tools:
-${availableTools.map((tool) => `- ${tool.id}: ${tool.description}`).join("\n")}
+${tools
+	.map(
+		(t) => `- ${t.id}: ${t.description}
+  Parameters:
+${Object.entries(t.parameters.properties)
+	.map(([key, param]) => `    ${key}: ${param.description}`)
+	.join("\n")}`,
+	)
+	.join("\n")}
 
-NOTE: if there's no available tools, you should not put any tools in the plan, output as "tools": []
+NOTE: if there's no available tools, you should not put any tools in the plan, 
+output as "tools": []
+
+Consider these recent related task executions and their outcomes:
+${recentMemories
+	.map(
+		(mem) => `
+- Task: ${mem.taskContext.taskId}
+- Action: ${mem.content}
+- Tools Used: ${mem.taskContext.toolsUsed.join(", ")}
+`,
+	)
+	.join("\n")}
+
+  
+
+Please analyze this task considering:
+1. Previous actions already taken in related tasks
+2. Available tools and their capabilities
+3. Dependencies and prerequisites
+4. Optimal execution order
+
+Provide a step-by-step plan that:
+- Avoids duplicating steps already completed in related tasks
+- Builds upon existing progress
+- Maintains execution context between steps
+- Each step should be concrete and actionable
+- Add expectedOutcome for validation
 
 
-Create a detailed execution plan that:
+Create a detailed execution plan with these guidelines:
 1. Breaks down the task into specific steps
 2. Identifies required tools for each step
 3. Considers dependencies between steps
+
+
+
+
 
 Respond with a JSON object in this exact format:
 {
   "plan": [
     {
       "id": "step-1",
-      "type": "analysis",
+      "type": "<actionType>",
       "action": "{your action for this step}",
       "status": "pending",
       "input": {},
@@ -33,13 +77,13 @@ Respond with a JSON object in this exact format:
     },
     {
       "id": "step-2",
-      "type": "action",
+      "type": "<actionType>",
       "action": "使用搜索工具收集信息",
       "status": "pending",
       "input": {
         "query": "相关信息搜索"
       },
-      "tools": ["search-tool"],
+      "tools": ["search-tool" , "tool2"],
       "expectedOutcome": "获取相关的背景信息和参考资料"
     }
   ],
@@ -47,11 +91,18 @@ Respond with a JSON object in this exact format:
   "estimatedSteps": 2
 }
 
-Guidelines:
-- Each step should be concrete and actionable
-- Include tool IDs from the available tools list
-- Ensure steps are in logical order
-- Add expectedOutcome for validation
+----
+available action types:
+<actionType>
+
+	| "execute"
+	| "use_tool"
+	| "save_memory"
+	| "reflection"
+	| "output";
+
+</actionType>
+
 `;
 
 export const EXECUTION_PROMPT = (

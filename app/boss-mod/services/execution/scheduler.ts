@@ -1,7 +1,7 @@
 import { EventEmitter } from "events";
 import { type Task } from "../tasks/types";
 import { type ExecutionAgent } from "./agent";
-import { type TaskQueue } from "../tasks/types";
+import { type TaskQueue } from "../tasks/queue";
 import { type ExecutionResult } from "./types";
 
 interface SchedulerConfig {

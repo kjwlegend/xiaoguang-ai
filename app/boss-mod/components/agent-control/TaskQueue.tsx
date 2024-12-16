@@ -6,8 +6,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChevronRight, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import type { ThoughtNode } from "@/app/boss-mod/types";
-
+import type { TaskStatus, ThoughtNode } from "@/app/boss-mod/types";
+import { getStatusStyle, getStatusLabel } from "@/app/boss-mod/utils/common";
 interface TaskQueueProps {
 	thoughts: ThoughtNode[];
 	onTaskClick: (taskId: string) => void;
@@ -19,7 +19,10 @@ export function TaskQueue({ thoughts, onTaskClick }: TaskQueueProps) {
 		if (thought.type === "task_group" && thought.children) {
 			// 检查是否有已批准的任务
 			return thought.children.some(
-				(task) => task.status === "approved" && task.type === "task",
+				(task) =>
+					task.status !== "rejected" &&
+					task.status !== "completed" &&
+					task.type === "task",
 			);
 		}
 		return false;
@@ -52,9 +55,7 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 	const [isExpanded, setIsExpanded] = useState(true);
 
 	// 只显示已批准且处于 pending 状态的任务
-	const approvedPendingTasks = group.children?.filter(
-		(task) => task.type === "task" && task.status === "approved",
-	);
+	const approvedPendingTasks = group.children;
 
 	if (!approvedPendingTasks?.length) return null;
 
@@ -76,11 +77,6 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 				<div className="flex flex-1 items-center justify-between">
 					<div>
 						<h4 className="text-sm font-medium">{group.content}</h4>
-						{group.metadata?.estimatedTime && (
-							<p className="text-xs text-muted-foreground">
-								预计时间: {group.metadata.estimatedTime}
-							</p>
-						)}
 					</div>
 					<Badge variant="outline">{approvedPendingTasks.length} 个任务</Badge>
 				</div>
@@ -97,15 +93,13 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 							<div className="space-y-1">
 								<div className="flex items-start justify-between">
 									<div>
-										<p className="text-sm">{task.content}</p>
+										<p className="text-sm">{task.title}</p>
 										{task.metadata && (
 											<div className="flex space-x-2 text-xs text-muted-foreground">
 												{task.metadata.estimatedTime && (
 													<span>{task.metadata.estimatedTime}</span>
 												)}
-												{task.metadata.priority && (
-													<span>P{task.metadata.priority}</span>
-												)}
+												{task.priority && <span>P{task.priority}</span>}
 											</div>
 										)}
 									</div>
@@ -123,28 +117,4 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 			)}
 		</div>
 	);
-}
-
-function getStatusLabel(status: string | undefined) {
-	const labels: Record<string, string> = {
-		pending: "待执行",
-		approved: "已批准",
-		rejected: "已拒绝",
-		completed: "已完成",
-		failed: "失败",
-		processing: "执行中",
-	};
-	return labels[status || "pending"] || status;
-}
-
-function getStatusStyle(status: string | undefined) {
-	const styles: Record<string, string> = {
-		pending: "bg-yellow-100 text-yellow-800",
-		approved: "bg-blue-100 text-blue-800",
-		rejected: "bg-red-100 text-red-800",
-		completed: "bg-green-100 text-green-800",
-		failed: "bg-red-100 text-red-800",
-		processing: "bg-purple-100 text-purple-800 animate-pulse",
-	};
-	return styles[status || "pending"] || "";
 }

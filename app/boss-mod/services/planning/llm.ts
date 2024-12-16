@@ -1,10 +1,17 @@
-import { type PlanningContext, type PlanningResult, type Task } from "./types";
+import type { BaseTask, PlanningResult, TaskPriority } from "../../types";
+import type { ModelType } from "../../components/agent-control/AgentControlPanel";
 import { generatePrompt } from "./prompts";
 import { parseResponse } from "./parser";
 import { validatePlan } from "./validator";
 import { PlanValidationError } from "./errors";
-import {} from "@/app/chains/basic";
 import { LLMService } from "@/app/services/llm/types";
+import { PlanningContext } from "./index";
+// 定义本地使用的类型
+
+export interface Task extends BaseTask {
+	groupId: string;
+	subTasks?: Task[];
+}
 
 export async function generatePlan(
 	context: PlanningContext,
@@ -22,7 +29,7 @@ export async function generatePlan(
 			},
 		],
 		{
-			model: "gpt-4o",
+			model: "gpt-4o-mini",
 		},
 	);
 	const content = response.content;
@@ -89,21 +96,20 @@ function generatePlanningPrompt(context: PlanningContext): string {
 		goal: context.goal,
 		context: getContextDescription(context),
 		constraints: getConstraintsDescription(context.constraints),
-		examples: [], // 暂不使用示例
+		examples: [] as string[], // 暂不使用示例
 	});
 }
 
 function getContextDescription(context: PlanningContext): string {
 	const parts = [];
+	parts.push(`任务复杂限制: 最多 5 个任务`);
 
-	if (context.constraints?.maxTasks) {
-		parts.push(`任务复杂限制: 最多 ${context.constraints.maxTasks} 个任务`);
+	if (context.constraints?.background) {
+		parts.push(`背景信息: ${context.constraints.background}`);
 	}
 
-	if (context.constraints?.priority) {
-		parts.push(
-			`优先级要求: ${getPriorityDescription(context.constraints.priority)}`,
-		);
+	if (context.constraints?.audience) {
+		parts.push(`目标受众: ${context.constraints.audience}`);
 	}
 
 	return parts.join("\n");
@@ -131,29 +137,33 @@ function getConstraintsDescription(
 ): string[] {
 	const descriptions: string[] = [];
 
-	if (constraints?.maxTasks) {
-		descriptions.push(`任务数量不能超过 ${constraints.maxTasks} 个`);
+	if (!constraints) return descriptions;
+
+	if (constraints.language) {
+		descriptions.push(`使用语言: ${constraints.language}`);
 	}
 
-	if (constraints?.priority) {
-		descriptions.push(
-			`整体优先级为 ${getPriorityDescription(constraints.priority)}`,
-		);
+	if (constraints.style) {
+		descriptions.push(`风格要求: ${constraints.style}`);
 	}
 
 	return descriptions;
 }
 
 function optimizePlan(plan: PlanningResult): PlanningResult {
-	// 1. 优化任务顺序
-	const optimizedGroups = optimizeTaskOrder(plan.taskGroups);
-
-	// 2. 调整任务优先级
-	const prioritizedGroups = adjustTaskPriorities(optimizedGroups);
+	const orderedGroups = optimizeTaskOrder(plan.taskGroups);
+	const prioritizedGroups = adjustTaskPriorities(orderedGroups);
 
 	return {
 		...plan,
-		taskGroups: prioritizedGroups,
+		taskGroups: prioritizedGroups.map((group) => ({
+			id: group.id,
+			title: group.title,
+			tasks: group.tasks.map((task) => ({
+				...task,
+				priority: task.priority as TaskPriority,
+			})),
+		})),
 	};
 }
 
@@ -246,14 +256,18 @@ export function addMetadata(
 	context: PlanningContext,
 	startTime: number,
 ): PlanningResult {
+	const { modelUsed, planningDuration, ...metadata } = {
+		modelUsed: context.model,
+		planningDuration: Date.now() - startTime,
+		...plan.metadata,
+	};
+
 	return {
 		...plan,
 		metadata: {
-			...plan.metadata,
-			modelUsed: context.model,
-			planningDuration: Date.now() - startTime,
+			complexity: metadata.complexity,
+			dependencies: metadata.dependencies,
+			priority: metadata.priority,
 		},
 	};
 }
-
-// ... 其他优化相关的辅助函数 ...

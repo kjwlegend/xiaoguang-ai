@@ -1,19 +1,18 @@
 import { EventEmitter } from "events";
 import { type Task } from "../tasks/types";
-import { type TaskMemory } from "../memory/types";
+import { TaskStatus, type TaskMemory, ActionStep } from "../../types";
 import { type Tool } from "../tools/types";
 import { type MemoryService } from "../memory/types";
 import {
 	type ExecutionContext,
 	type ExecutionResult,
-	type ExecutionStep,
-	type ExecutionStrategy,
 	type ToolExecutor,
 	type ExecutionEvent,
 	type ExecutionEventMap,
-	type ExecutionState,
 	type CacheConfig,
 } from "./types";
+
+import {} from "../../types";
 import { toolExecutor } from "./tool-executor";
 import { type LLMService } from "../../../services/llm/types";
 import {
@@ -24,20 +23,80 @@ import {
 import { parseAnalysisResponse, parseReflectionResponse } from "./parser";
 import { ClientLLMService } from "@/app/services/llm/client-service";
 import { ToolResultCache } from "./cache";
+import { TaskManager } from "../tasks/manager";
+import { workspaceManager } from "../workspace/manager";
 
 export class ExecutionAgent extends EventEmitter {
 	private context: ExecutionContext | null = null;
 	private toolExecutor: ToolExecutor;
-	private llmService: LLMService;
 	private toolCache: ToolResultCache;
-	// private strategy: ExecutionStrategy;
 
-	constructor(private memoryService: MemoryService) {
+	constructor(
+		private memoryService: MemoryService,
+		private llmService: LLMService,
+		private taskManager: TaskManager,
+	) {
 		super();
 		this.toolExecutor = toolExecutor;
-		this.llmService = new ClientLLMService();
 		this.toolCache = new ToolResultCache();
-		// this.strategy = new DefaultExecutionStrategy();
+	}
+
+	public async initialize(): Promise<void> {
+		console.log("[ExecutionAgent] Initializing...");
+
+		// 1. 清理现有状态
+		this.context = null;
+		this.toolCache.clear();
+
+		// 2. 初始化工具执行器
+		await this.toolExecutor.initialize?.();
+
+		// 3. 设置事件监听器
+		this.setupEventListeners();
+
+		// 4. 发出初始化完成事件
+		this.emit("initialized");
+	}
+
+	private setupEventListeners(): void {
+		// 监听任务状态变化
+		this.taskManager.on("taskUpdated", (task) => {
+			if (this.context?.task.id === task.id) {
+				this.handleTaskUpdate(task);
+			}
+		});
+	}
+
+	on<E extends ExecutionEvent>(
+		event: E,
+		listener: (data: ExecutionEventMap[E]) => void,
+	): this {
+		return super.on(event, listener);
+	}
+
+	private async handleTaskUpdate(task: Task): Promise<void> {
+		if (!this.context) return;
+
+		console.log("[ExecutionAgent] Handling task update:", task.id);
+
+		// 更新上下文中的任务状态
+		this.context.task = task;
+
+		// 根据任务状态调整执行状态
+		switch (task.status) {
+			case "paused":
+				this.context.state.status = "paused";
+				this.emit("paused", { reason: "Task paused" });
+				break;
+			case "failed":
+				this.context.state.status = "failed";
+				this.emit("failed", { error: new Error("Task failed") });
+				break;
+			case "completed":
+				this.context.state.status = "completed";
+				this.emit("completed", { results: this.context.state.results });
+				break;
+		}
 	}
 
 	async execute(task: Task): Promise<ExecutionResult> {
@@ -46,13 +105,18 @@ export class ExecutionAgent extends EventEmitter {
 
 		// 1. 初始化执行上下文
 		console.log("\n1. Initializing Context...");
-		this.context = await this.initializeContext(task);
-		console.log("Context initialized:", this.context);
+		try {
+			this.context = await this.initializeContext(task);
+			console.log("Context initialized:", this.context);
+		} catch (error) {
+			throw new Error(`Context initialization failed: ${error}`);
+		}
 
 		try {
 			// 2. 获取所有可用工具
 			const availableTools = await this.toolExecutor.getAvailableTools();
 
+			console.log("Available tools:", availableTools);
 			// 3. 使用 LLM 进行分析，并为每个步骤分配工具
 			console.log("\n2. Starting LLM Analysis...");
 			const analysis = await this.analyzeWithLLM(task, availableTools);
@@ -67,7 +131,6 @@ export class ExecutionAgent extends EventEmitter {
 				if (this.context.state.status === "paused") {
 					console.log("Execution paused, waiting for resume...");
 					await this.waitForResume();
-					console.log("Execution resumed");
 				}
 
 				// 更新状态
@@ -76,7 +139,7 @@ export class ExecutionAgent extends EventEmitter {
 				console.log("Updated state:", this.context.state);
 
 				// 发出步骤开始事件
-				this.emit("stepStart", { step });
+				this.emit("step:started", { task: task, step });
 				console.log("Step start event emitted");
 
 				try {
@@ -84,8 +147,8 @@ export class ExecutionAgent extends EventEmitter {
 					console.log("Executing step with LLM...");
 					const result = await this.executeStepWithLLM(step, this.context);
 					if (!result.success) {
-						console.error(`Step execution failed: ${step.action}`);
-						throw new Error(`Step ${step.action} failed`);
+						console.error(`Step execution failed: ${step.content}`);
+						throw new Error(`Step ${step.content} failed`);
 					}
 					console.log("Step execution result:", result);
 
@@ -94,7 +157,7 @@ export class ExecutionAgent extends EventEmitter {
 					console.log("Result stored in context");
 
 					// 发出步骤完成事件
-					this.emit("stepComplete", { step, result: result.output });
+					this.emit("step:completed", { task, step, result: result.output });
 					console.log("Step complete event emitted");
 
 					// 如果有下一步建议，添加到计划中
@@ -104,7 +167,7 @@ export class ExecutionAgent extends EventEmitter {
 					}
 				} catch (error) {
 					console.error("Step execution error:", error);
-					this.emit("error", { error, step });
+					this.emit("step:failed", { step, error });
 					throw error;
 				}
 			}
@@ -139,8 +202,13 @@ export class ExecutionAgent extends EventEmitter {
 			await this.storeExecutionMemory({
 				memory: {
 					content: reflectionResponse.content,
-
+					type: "reflection",
 					metadata: {
+						importance: 0,
+						useCount: 0,
+						lastAccessed: new Date().toISOString(),
+						successRate: 1.0,
+						tags: ["execution", "reflection"],
 						improvements: reflection.improvements,
 					},
 				},
@@ -172,6 +240,15 @@ export class ExecutionAgent extends EventEmitter {
 		}
 	}
 
+	async retryStep(task: Task, stepId: string): Promise<void> {
+		// 1. 获取步骤
+		// const step = this.context?.state.steps.find((s) => s.id === stepId);
+		// if (!step) throw new Error(`Step ${stepId} not found`);
+
+		// 2. 重新执行步骤
+		await this.execute(task);
+	}
+
 	pause(reason?: string): void {
 		if (this.context && this.context.state.status === "running") {
 			this.context.state.status = "paused";
@@ -190,33 +267,48 @@ export class ExecutionAgent extends EventEmitter {
 		return this.context;
 	}
 
-	on<E extends ExecutionEvent>(
-		event: E,
-		listener: (data: ExecutionEventMap[E]) => void,
-	): this {
-		return super.on(event, listener);
-	}
-
 	private async initializeContext(task: Task): Promise<ExecutionContext> {
-		const memory = await this.memoryService.searchMemories({
+		console.log("[ExecutionAgent] Initializing context for task:", task);
+
+		console.log("[ExecutionAgent] Searching memories with params:", {
 			taskType: task.metadata?.type,
 			domain: task.metadata?.domain,
 			importance: 3,
 		});
 
+		const state = await workspaceManager.getState();
+
+		let memory: TaskMemory[] = [];
+		try {
+			const searchResults = await this.memoryService.searchMemories({
+				taskType: task.metadata?.type,
+				domain: task.metadata?.domain,
+				importance: 3,
+			});
+			memory = searchResults[0]?.memories || [];
+		} catch (error) {
+			console.error("[ExecutionAgent] Error fetching memories:", error);
+			memory = [];
+		}
+
+		console.log("[ExecutionAgent] Found memories:", memory);
+
 		// 不再在这里加载所有工具
-		return {
+		const context = {
 			task,
-			goal: task.description,
+			goal: state.goal,
 			memory,
 			tools: {}, // 初始化为空对象
 			state: {
-				status: "pending",
+				status: "pending" as TaskStatus,
 				step: 0,
 				results: [],
 				startTime: Date.now(),
 			},
 		};
+
+		console.log("[ExecutionAgent] Initialized context:", context);
+		return context;
 	}
 
 	private calculateMetrics(context: ExecutionContext) {
@@ -249,17 +341,16 @@ export class ExecutionAgent extends EventEmitter {
 		if (!reflection.memory || !this.context) return;
 
 		const memory: TaskMemory = {
-			id: `mem-${Date.now()}`,
-			type: "experience",
+			id: `memory-${Date.now()}`,
+			type: reflection.memory.type || "reflection",
 			content: reflection.memory.content || "",
 			timestamp: new Date().toISOString(),
 			taskContext: {
 				taskId: this.context.task.id,
-				taskType: this.context.task.metadata?.type || "unknown",
+				taskGoal: this.context.goal,
+				taskType: this.context.task.type,
 				problemDomain: this.context.task.metadata?.domain || "general",
-				toolsUsed: this.context.state.results
-					.filter((r) => r.toolUsed)
-					.map((r) => r.toolUsed),
+				toolsUsed: Object.keys(this.context.tools),
 			},
 			relationships: {
 				relatedTasks: [this.context.task.id],
@@ -272,7 +363,7 @@ export class ExecutionAgent extends EventEmitter {
 				lastAccessed: new Date().toISOString(),
 				successRate: 1.0,
 				tags: [],
-				improvements: reflection.improvements,
+				improvements: reflection.memory?.metadata?.improvements || [],
 			},
 		};
 
@@ -284,11 +375,29 @@ export class ExecutionAgent extends EventEmitter {
 		availableTools: Record<string, Tool>,
 	) {
 		try {
+			// 获取相关任务的记忆
+			const relatedMemories = await this.memoryService.searchMemories({
+				taskType: task.metadata?.type,
+				domain: task.metadata?.domain,
+				// 添加时间范围限制，确保获取最近的相关记忆
+				timeRange: {
+					start: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 最近24小时
+					end: new Date().toISOString(),
+				},
+			});
+
+			// 构建增强的分析提示
+			const enhancedPrompt = ANALYSIS_PROMPT(
+				task,
+				Object.values(availableTools),
+				relatedMemories[0]?.memories || [],
+			);
+
 			const response = await this.llmService.chat(
 				[
 					{
 						role: "user",
-						content: ANALYSIS_PROMPT(task, Object.values(availableTools)),
+						content: enhancedPrompt,
 					},
 				],
 				{ model: "gpt-4o-mini" },
@@ -326,199 +435,218 @@ export class ExecutionAgent extends EventEmitter {
 	}
 
 	private async executeStepWithLLM(
-		step: ExecutionStep,
+		step: ActionStep,
 		context: ExecutionContext,
 	): Promise<{
 		success: boolean;
-		output: {
-			type: "tool" | "text";
-			content?: string;
-			toolUsed?: string;
-			toolResult?: any;
-			metadata?: {
-				duration?: number;
-				attempts?: number;
-				validation?: { isValid: boolean; reason?: string };
-				fromCache?: boolean;
-			};
-		};
-		nextStep?: ExecutionStep;
+		output: ActionStep;
+		nextStep?: ActionStep;
 	}> {
 		console.log("\n=== Executing Step with LLM ===");
-		console.log("Step:", step);
-		console.log("Context:", context);
+
+		const startTime = Date.now();
+		const stepId = `step-${context.state.step}-${Date.now()}`;
+
+		// 初始化 ActionStep
+		const actionStep: ActionStep = {
+			id: stepId,
+			taskId: context.task.id,
+			type: step.type,
+			content: step.content,
+			timestamp: new Date().toISOString(),
+			status: "running",
+			expectedOutcome: step.expectedOutcome,
+			metadata: {
+				startTime,
+				attempts: step.metadata?.attempts || 0,
+			},
+		};
 
 		// 使用类型安全的方式获取工具映射
 		const stepTools: Record<string, Tool> = step._toolsMap || {};
-		delete step._toolsMap; // 清理临时数据
-
-		// 更新上下文中的工具
+		delete step._toolsMap;
 		context.tools = stepTools;
 
-		// 1. 构建完整的上下文提示
-		console.log("\n1. Building Context Prompt...");
-		const contextPrompt = {
-			goal: context.goal,
-			task: {
-				id: context.task.id,
-				title: context.task.title,
-				description: context.task.description,
-				metadata: context.task.metadata,
-			},
-			currentStep: {
-				action: step.action,
-				status: step.status,
-				type: step.type,
-			},
-			progress: {
-				completedSteps: context.state.results.length,
-				currentStepNumber: context.state.step,
-				results: context.state.results,
-			},
-			relevantMemories: context.memory
-				.filter((mem) => {
-					// 过滤相关记忆
-					const isRelevantType =
-						mem.taskContext.taskType === context.task.metadata?.type;
-					const isRelevantDomain =
-						mem.taskContext.problemDomain === context.task.metadata?.domain;
-					const isHighImportance = mem.metadata.importance >= 3;
-					return isRelevantType || isRelevantDomain || isHighImportance;
-				})
-				.slice(0, 5) // 限制数量
-				.map((mem) => ({
-					content: mem.content,
-					taskType: mem.taskContext.taskType,
-					toolsUsed: mem.taskContext.toolsUsed,
-					successRate: mem.metadata.successRate,
-				})),
-		};
-
-		// 2. 构建工具函数定义
-		console.log("\n2. Building Tool Definitions...");
-		const functions = Object.entries(stepTools).map(([id, tool]) => ({
-			name: id,
-			description: tool.description,
-			parameters: tool.parameters,
-		}));
-		console.log("Tool definitions:", functions);
-
-		// 3. 构建执行提示
-		console.log("\n3. Building Execution Prompt...");
-		const executionPrompt = EXECUTION_PROMPT(
-			step.action,
-			JSON.stringify(contextPrompt),
-			functions.map((f) => f.name + ": " + f.description).join("\n"),
-		);
-		console.log("Execution prompt:", executionPrompt);
-
-		// 4. 调用 LLM
-		console.log("\n4. Calling LLM...");
-		const response = await this.llmService.chat(
-			[
-				{
-					role: "user",
-					content: executionPrompt,
+		try {
+			// 构建上下文提示
+			const contextPrompt = {
+				goal: context.goal,
+				task: {
+					id: context.task.id,
+					title: context.task.title,
+					description: context.task.description,
+					metadata: context.task.metadata,
 				},
-			],
-			{
-				functions,
-				model: "gpt-4o-mini",
-			},
-		);
-		console.log("LLM Response:", response);
+				currentStep: {
+					content: step.content,
+					status: step.status,
+					type: step.type,
+				},
+				progress: {
+					completedSteps: context.state.results.length,
+					currentStepNumber: context.state.step,
+					results: context.state.results,
+				},
+				relevantMemories: context.memory
+					.filter((mem) => {
+						const isRelevantType =
+							mem.taskContext.taskType === context.task.metadata?.type;
+						const isRelevantDomain =
+							mem.taskContext.problemDomain === context.task.metadata?.domain;
+						const isHighImportance = (mem.metadata?.importance || 0) >= 3;
+						return isRelevantType || isRelevantDomain || isHighImportance;
+					})
+					.slice(0, 5)
+					.map((mem) => ({
+						content: mem.content,
+						taskType: mem.taskContext.taskType,
+						toolsUsed: mem.taskContext.toolsUsed,
+						successRate: mem.metadata?.successRate || 0,
+					})),
+			};
 
-		// 5. 处理响应
-		console.log("\n5. Processing Response...");
-		if (response.functionCall) {
-			console.log("Function call detected:", response.functionCall);
-			const { name, arguments: args } = response.functionCall;
-			const tool = stepTools[name];
+			// 构建工具函数定义
+			const functions = Object.entries(stepTools).map(([id, tool]) => ({
+				name: id,
+				description: tool.description,
+				parameters: tool.parameters,
+			}));
 
-			if (!tool) {
-				console.error("Tool not found:", name);
-				throw new Error(`Tool ${name} not found`);
-			}
+			// 构建执行提示并调用 LLM
+			const executionPrompt = EXECUTION_PROMPT(
+				step.content,
+				JSON.stringify(contextPrompt),
+				functions.map((f) => f.name + ": " + f.description).join("\n"),
+			);
 
-			try {
+			const response = await this.llmService.chat(
+				[{ role: "user", content: executionPrompt }],
+				{ functions, model: "gpt-4o-mini" },
+			);
+
+			// 存储 LLM 响应
+			actionStep.llmResponse = response.content;
+
+			if (response.functionCall) {
+				const { name, arguments: args } = response.functionCall;
+				const tool = stepTools[name];
+
+				if (!tool) throw new Error(`Tool ${name} not found`);
+
 				// 检查缓存
 				const cachedResult = this.toolCache.get(name, args);
 				if (cachedResult) {
-					console.log(`Using cached result for tool ${name}`);
-					return {
-						success: true,
-						output: {
-							type: "tool",
-							toolUsed: name,
-							toolResult: cachedResult,
-							metadata: {
-								fromCache: true,
-							},
-						},
+					actionStep.functionCall = {
+						name,
+						arguments: args,
+						result: cachedResult,
 					};
+					actionStep.metadata = {
+						...actionStep.metadata,
+						fromCache: true,
+						endTime: Date.now(),
+						duration: Date.now() - startTime,
+					};
+					actionStep.status = "completed";
+					actionStep.tools = [name];
+
+					return { success: true, output: actionStep };
 				}
 
 				// 执行工具
-				console.log("Executing tool:", name);
-				const startTime = Date.now();
 				const result = await tool.execute(args);
-				const duration = Date.now() - startTime;
 
 				// 缓存结果
-				// 为不同的工具设置不同的过期时间
 				const expiresIn = this.getToolCacheExpiration(name);
 				this.toolCache.set(name, args, result, expiresIn);
 
-				return {
-					success: true,
-					output: {
-						type: "tool",
-						toolUsed: name,
-						toolResult: result,
-						metadata: {
-							duration,
-							fromCache: false,
-						},
-					},
+				actionStep.functionCall = {
+					name,
+					arguments: args,
+					result,
 				};
-			} catch (error) {
-				console.error("Tool execution error:", error);
-				const attempts = (step.attempts || 0) + 1;
-				console.log("Attempt count:", attempts);
-
-				return {
-					success: false,
-					output: {
-						type: "tool",
-						toolUsed: name,
-						metadata: {
-							attempts,
-							error: error instanceof Error ? error.message : String(error),
-						},
-					},
-					nextStep: attempts < 3 ? { ...step, attempts } : undefined,
-				};
+				actionStep.tools = [name];
+				actionStep.status = "completed";
+			} else {
+				// 处理纯文本响应
+				actionStep.status = "completed";
 			}
-		}
 
-		// 处理文本响应
-		console.log("Processing text response...");
-		return {
-			success: true,
-			output: {
-				type: "text",
-				content: response.content,
-				metadata: {
-					duration: Date.now() - context.state.startTime!,
+			actionStep.metadata = {
+				...actionStep.metadata,
+				endTime: Date.now(),
+				duration: Date.now() - startTime,
+				fromCache: false,
+			};
+
+			// 在��骤执行完成后立即存储记忆
+			await this.storeStepMemory({
+				memory: {
+					type: "experience",
+					content: `Executed step: ${step.content}\nResult: ${JSON.stringify(actionStep.functionCall?.result || actionStep.llmResponse)}`,
+					taskContext: {
+						taskId: context.task.id,
+						taskGoal: context.goal,
+						taskType: context.task.metadata?.type || "",
+						problemDomain: context.task.metadata?.domain || "",
+						toolsUsed: actionStep.tools || [],
+					},
+					metadata: {
+						importance: 3,
+						tags: ["step_execution", step.type],
+					},
 				},
-			},
-		};
+			});
+
+			return { success: true, output: actionStep };
+		} catch (error) {
+			actionStep.status = "failed";
+			actionStep.metadata = {
+				...actionStep.metadata,
+				endTime: Date.now(),
+				duration: Date.now() - startTime,
+				validation: {
+					isValid: false,
+					reason: error instanceof Error ? error.message : String(error),
+				},
+			};
+
+			const attempts = (step.metadata?.attempts || 0) + 1;
+			return {
+				success: false,
+				output: actionStep,
+				nextStep:
+					attempts < 3
+						? {
+								...step,
+								metadata: { ...step.metadata, attempts },
+							}
+						: undefined,
+			};
+		}
 	}
 
-	// 添加结果验证方法
+	// 新增方法用于存储步骤记忆
+	private async storeStepMemory(data: {
+		memory: Partial<TaskMemory>;
+	}): Promise<void> {
+		console.log("[ExecutionAgent] Storing step memory:", data.memory);
+
+		await this.memoryService.storeMemory({
+			...data.memory,
+			timestamp: new Date().toISOString(),
+			relationships: {
+				relatedTasks: [this.context?.task.id || ""],
+				dependencies: this.context?.task.dependencies || [],
+				concepts: [],
+			},
+		});
+	}
+
+	// 添加结果验证法
 	private async validateResult(
 		result: any,
-		step: ExecutionStep,
+		step: ActionStep,
 		context: ExecutionContext,
 	): Promise<{ isValid: boolean; reason?: string }> {
 		// 基本验证
@@ -529,7 +657,7 @@ export class ExecutionAgent extends EventEmitter {
 		// 使用 LLM 验证结果
 		const validationPrompt = `
 			Please validate the execution result:
-			Step: ${step.action}
+			Step: ${step.content}
 			Result: ${JSON.stringify(result)}
 			Expected outcome: ${step.expectedOutcome || "Not specified"}
 			
@@ -562,12 +690,17 @@ export class ExecutionAgent extends EventEmitter {
 
 	private getToolCacheExpiration(toolId: string): number {
 		const cacheConfig: CacheConfig = {
-			weather_location: 30 * 60 * 1000,
-			weather_forecast: 30 * 60 * 1000,
-			location_ip: 60 * 60 * 1000,
+			enabled: true,
+			ttl: 30 * 60 * 1000,
+			maxSize: 100,
+			toolSpecificTTL: {
+				weather_location: 30 * 60 * 1000,
+				weather_forecast: 30 * 60 * 1000,
+				location_ip: 60 * 60 * 1000,
+			},
 			default: 5 * 60 * 1000,
 		};
 
-		return cacheConfig[toolId] || cacheConfig.default;
+		return cacheConfig.toolSpecificTTL?.[toolId] || cacheConfig.default;
 	}
 }

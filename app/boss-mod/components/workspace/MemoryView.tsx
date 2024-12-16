@@ -22,88 +22,90 @@ import { Brain, Search, Tag, Wrench, Clock, Link } from "lucide-react";
 import { useState, useEffect } from "react";
 import type { TaskMemory, MemoryType, MemoryQuery } from "@/app/boss-mod/types";
 import { workspaceManager } from "../../services/workspace/manager";
-
-// Mock 数据
-const mockMemories: TaskMemory[] = [
-	{
-		id: "mem-1",
-		type: "experience",
-		content:
-			"在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管理...在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管",
-		timestamp: "2024-03-15 14:30:00",
-		taskContext: {
-			taskId: "task-1",
-			taskType: "feature",
-			problemDomain: "auth",
-			toolsUsed: ["jwt", "redis"],
-		},
-		relationships: {
-			relatedTasks: ["task-2", "task-3"],
-			dependencies: ["mem-2"],
-			concepts: ["authentication", "session-management"],
-		},
-		metadata: {
-			importance: 4,
-			useCount: 5,
-			lastAccessed: "2024-03-15 16:00:00",
-			successRate: 0.9,
-			tags: ["认证", "安全", "最佳实践"],
-		},
-	},
-	{
-		id: "mem-2",
-		type: "experience",
-		content:
-			"在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管理...在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管在实现用户认证系统时，使用JWT + Redis的组合可以有效处理token管",
-		timestamp: "2024-03-15 14:30:00",
-		taskContext: {
-			taskId: "task-1",
-			taskType: "feature",
-			problemDomain: "auth",
-			toolsUsed: ["jwt", "redis"],
-		},
-		relationships: {
-			relatedTasks: ["task-2", "task-3"],
-			dependencies: ["mem-2"],
-			concepts: ["authentication", "session-management"],
-		},
-		metadata: {
-			importance: 4,
-			useCount: 5,
-			lastAccessed: "2024-03-15 16:00:00",
-			successRate: 0.9,
-			tags: ["认证", "安全", "最佳实践"],
-		},
-	},
-	// ... 更多 mock 数据
-];
+import { WorkspaceState } from "../../services/workspace/types";
 
 export function MemoryView() {
-	const [memories, setMemories] = useState<TaskMemory[]>(mockMemories);
+	const [memories, setMemories] = useState<TaskMemory[]>([]);
 	const [query, setQuery] = useState<MemoryQuery>({});
 	const [selectedType, setSelectedType] = useState<MemoryType | "all">("all");
 	const [selectedMemory, setSelectedMemory] = useState<TaskMemory | null>(null);
+	const [searchTerm, setSearchTerm] = useState("");
 
-	const filteredMemories = memories.filter((memory) => {
-		if (selectedType !== "all" && memory.type !== selectedType) return false;
-		return true;
-	});
-
-	// 监听 workspace 清理事件
+	// 加载记忆
 	useEffect(() => {
-		const handleWorkspaceCleared = () => {
-			console.log("[MemoryView] Workspace cleared, resetting view state");
-			// 重置相关状态
+		async function loadMemories() {
+			try {
+				const state = await workspaceManager.getState();
+				setMemories(state.memories);
+			} catch (error) {
+				console.error("[MemoryView] Failed to load memories:", error);
+			}
+		}
+
+		loadMemories();
+
+		// 监听记忆更新
+		const handleMemoryAdded = (memory: TaskMemory) => {
+			setMemories((prev) => [...prev, memory]);
+		};
+
+		const handleMemoryUpdated = (memory: TaskMemory) => {
+			setMemories((prev) => prev.map((m) => (m.id === memory.id ? memory : m)));
+		};
+
+		const handleStateUpdated = (state: WorkspaceState) => {
+			setMemories(state.memories);
+		};
+
+		// 监听 workspace 事件
+		workspaceManager.on("memory:added", handleMemoryAdded);
+		workspaceManager.on("memory:updated", handleMemoryUpdated);
+		workspaceManager.on("state:updated", handleStateUpdated);
+		workspaceManager.on("memory:cleared", () => {
 			setMemories([]);
 			setSelectedMemory(null);
-			// ... 其他状态重置
-		};
+		});
 
-		workspaceManager.on("cleared", handleWorkspaceCleared);
 		return () => {
-			workspaceManager.off("cleared", handleWorkspaceCleared);
+			const cleanup = () => {
+				setMemories([]);
+				setSelectedMemory(null);
+			};
+
+			workspaceManager.off("memory:added", handleMemoryAdded);
+			workspaceManager.off("memory:updated", handleMemoryUpdated);
+			workspaceManager.off("state:updated", handleStateUpdated);
+			workspaceManager.off("memory:cleared", cleanup);
 		};
 	}, []);
+
+	// 过滤和搜索记忆
+	const filteredMemories = memories
+		.filter((memory) => {
+			// 类型过滤
+			if (selectedType !== "all" && memory.type !== selectedType) return false;
+
+			// 搜索词过滤
+			if (searchTerm) {
+				const searchLower = searchTerm.toLowerCase();
+				return (
+					memory.content.toLowerCase().includes(searchLower) ||
+					memory.taskContext.taskType.toLowerCase().includes(searchLower) ||
+					memory.metadata?.tags?.some((tag) =>
+						tag.toLowerCase().includes(searchLower),
+					) ||
+					memory.relationships.concepts.some((concept) =>
+						concept.toLowerCase().includes(searchLower),
+					)
+				);
+			}
+
+			return true;
+		})
+		.sort((a, b) => {
+			// 按时间倒序排列
+			return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+		});
 
 	return (
 		<div className="flex h-full flex-col p-4">
@@ -114,9 +116,8 @@ export function MemoryView() {
 					<Input
 						placeholder="搜索记忆..."
 						className="pl-9"
-						onChange={(e) => {
-							// 实现搜索逻辑
-						}}
+						value={searchTerm}
+						onChange={(e) => setSearchTerm(e.target.value)}
 					/>
 				</div>
 				<Select
@@ -134,6 +135,8 @@ export function MemoryView() {
 						<SelectItem value="solution">解决方案</SelectItem>
 						<SelectItem value="error">错误处理</SelectItem>
 						<SelectItem value="concept">概念</SelectItem>
+						<SelectItem value="reflection">反思</SelectItem>
+						<SelectItem value="validation">验证</SelectItem>
 					</SelectContent>
 				</Select>
 				<Button variant="outline">
@@ -144,15 +147,21 @@ export function MemoryView() {
 
 			{/* 记忆卡片网格 */}
 			<ScrollArea className="flex-1">
-				<div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-					{filteredMemories.map((memory) => (
-						<MemoryCard
-							key={memory.id}
-							memory={memory}
-							onClick={() => setSelectedMemory(memory)}
-						/>
-					))}
-				</div>
+				{filteredMemories.length === 0 ? (
+					<div className="flex h-full items-center justify-center text-muted-foreground">
+						{searchTerm ? "没有找到匹配的记忆" : "暂无记忆"}
+					</div>
+				) : (
+					<div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+						{filteredMemories.map((memory) => (
+							<MemoryCard
+								key={memory.id}
+								memory={memory}
+								onClick={() => setSelectedMemory(memory)}
+							/>
+						))}
+					</div>
+				)}
 			</ScrollArea>
 
 			{/* 记忆详情对话框 */}
@@ -205,17 +214,17 @@ function MemoryCard({
 					</div>
 					<div className="flex items-center space-x-1">
 						<Brain className="h-4 w-4" />
-						<span>使用 {memory.metadata.useCount} 次</span>
+						<span>使用 {memory.metadata?.useCount} 次</span>
 					</div>
 				</div>
 
 				<div className="flex flex-wrap gap-1">
-					{memory.metadata.tags.slice(0, 3).map((tag) => (
+					{memory.metadata?.tags?.slice(0, 3).map((tag) => (
 						<Badge key={tag} variant="secondary" className="text-xs">
 							{tag}
 						</Badge>
 					))}
-					{memory.metadata.tags.length > 3 && (
+					{memory.metadata?.tags && memory.metadata.tags.length > 3 && (
 						<Badge variant="secondary" className="text-xs">
 							+{memory.metadata.tags.length - 3}
 						</Badge>
@@ -228,7 +237,7 @@ function MemoryCard({
 
 function MemoryDetail({ memory }: { memory: TaskMemory }) {
 	return (
-		<div className="space-y-4">
+		<div className="h-[80vh] space-y-4 overflow-y-auto">
 			<div className="flex items-center space-x-2">
 				<Badge variant="outline" className={getTypeStyle(memory.type)}>
 					{getTypeLabel(memory.type)}
@@ -279,11 +288,13 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 			<div className="flex items-center space-x-4 text-sm text-muted-foreground">
 				<div className="flex items-center space-x-1">
 					<Brain className="h-4 w-4" />
-					<span>使用 {memory.metadata.useCount} 次</span>
+					<span>使用 {memory.metadata?.useCount ?? 0} 次</span>
 				</div>
 				<div className="flex items-center space-x-1">
 					<Clock className="h-4 w-4" />
-					<span>成功率 {(memory.metadata.successRate * 100).toFixed(0)}%</span>
+					<span>
+						成功率 {(memory.metadata?.successRate ?? 0 * 100).toFixed(0)}%
+					</span>
 				</div>
 			</div>
 		</div>
@@ -291,21 +302,25 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 }
 
 function getTypeStyle(type: MemoryType) {
-	const styles = {
+	const styles: Record<MemoryType, string> = {
 		experience: "bg-blue-100 text-blue-800",
 		solution: "bg-green-100 text-green-800",
 		error: "bg-red-100 text-red-800",
 		concept: "bg-purple-100 text-purple-800",
+		reflection: "bg-yellow-100 text-yellow-800",
+		validation: "bg-gray-100 text-gray-800",
 	};
 	return styles[type];
 }
 
 function getTypeLabel(type: MemoryType) {
-	const labels = {
+	const labels: Record<MemoryType, string> = {
 		experience: "经验",
 		solution: "解决方案",
-		error: "错误处理",
+		error: "错误",
 		concept: "概念",
+		reflection: "反思",
+		validation: "验证",
 	};
 	return labels[type];
 }

@@ -14,7 +14,7 @@ import { useUserStore } from "@/app/store";
 import { Stages } from "../store/tarot";
 import useAuth from "@/app/hooks/useAuth";
 import GetMoreDrawsModal from "./GetDraws";
-import { decreaseTarotBalance } from "@/app/api/backend/user";
+import { decrementTarotBalance } from "@/app/services/api/tarot";
 
 const QuestionInputComponent = () => {
 	const TarotStore = useTarotStore();
@@ -153,7 +153,7 @@ const QuestionInputComponent = () => {
 
 		// update store
 		setQuestions(updateStoreInfo);
-		decreaseTarotBalance(id).then((res) => {
+		decrementTarotBalance(id).then((res) => {
 			console.log("decreaseTarotBalance", res);
 		});
 
@@ -165,9 +165,7 @@ const QuestionInputComponent = () => {
 			<div
 				className={`${styles.welcomeText} ${
 					animationStates.welcome ? styles.fadeIn : ""
-				}
-				${stage === Stages.Interpretation ? styles.fadeOut : ""}
-				`}
+				} ${stage === Stages.Interpretation ? styles.fadeOut : ""} `}
 			>
 				<p className={styles.title}>欢迎你 {nickname} 来到神秘的塔罗世界</p>
 				<p className={`${styles.subtitle} ${animationClass} `}>
@@ -181,8 +179,7 @@ const QuestionInputComponent = () => {
 				</p>
 			</div>
 			<div
-				className={`${animationStates.input ? styles.fadeIn : ""} 
-				${stage !== Stages.UserInput ? styles.fadeOut : ""} ${styles.questionInput}`}
+				className={`${animationStates.input ? styles.fadeIn : ""} ${stage !== Stages.UserInput ? styles.fadeOut : ""} ${styles.questionInput}`}
 			>
 				{showInput && (
 					<>

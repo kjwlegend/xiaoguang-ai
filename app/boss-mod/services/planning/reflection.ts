@@ -1,5 +1,7 @@
 import { LLMService } from "@/app/services/llm/types";
-import { type PlanningResult, type TaskGroup, type Task } from "./types";
+import { type PlanningResult } from "@/app/boss-mod/types";
+import { type Task } from "./index";
+import { generateReflectionPrompt } from "./prompts";
 
 interface ReflectionResult {
 	issues: PlanningIssue[];
@@ -30,7 +32,7 @@ export class ReflectionService {
 
 	async reflect(plan: PlanningResult): Promise<ReflectionResult> {
 		// 1. 生成反思提示
-		const prompt = this.generateReflectionPrompt(plan);
+		const prompt = generateReflectionPrompt(plan);
 
 		// 2. 获取反思结果
 		const response = await this.llmService.chat([
@@ -62,49 +64,12 @@ export class ReflectionService {
 		return refinedPlan;
 	}
 
-	private generateReflectionPrompt(plan: PlanningResult): string {
-		return `作为一个专业的技术规划评审，请对以下项目计划进行深入分析和反思：
-
-计划内容：
-${JSON.stringify(plan, null, 2)}
-
-请从以下几个方面进行分析：
-
-1. 任务依赖关系是否合理
-2. 时间估算是否准确
-3. 任务粒度是否适中
-4. 是否覆盖所有必要环节
-5. 整体复杂度是否可控
-
-输出格式：
-{
-  "issues": [
-    {
-      "type": "dependency|estimation|coverage|complexity",
-      "severity": "low|medium|high",
-      "description": "string",
-      "relatedTasks": ["taskId"]
-    }
-  ],
-  "suggestions": [
-    {
-      "type": "split|merge|reorder|reestimate",
-      "description": "string",
-      "tasks": ["taskId"],
-      "suggestion": "string"
-    }
-  ],
-  "confidence": number
-}
-
-请确保分析深入且建议具有可操作性。`;
-	}
-
 	private async parseReflectionResponse(
 		response: string,
 	): Promise<ReflectionResult> {
 		try {
 			return JSON.parse(response);
+			//TODO 解析后根据结果进行优化
 		} catch (error) {
 			throw new Error("Failed to parse reflection response");
 		}

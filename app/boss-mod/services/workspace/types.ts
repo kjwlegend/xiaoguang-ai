@@ -1,10 +1,10 @@
-import {
-	type ThoughtNode,
-	type TaskMemory,
-	type ActionNode,
-} from "../../types";
+import { type TaskMemory, type ActionNode } from "../../types";
+
+import { ThoughtNode } from "@/app/boss-mod/types";
 
 export interface WorkspaceState {
+	goal: string;
+	status: "thinking" | "executing" | "completed" | "failed";
 	thoughts: ThoughtNode[];
 	memories: TaskMemory[];
 	actions: ActionNode[];
@@ -28,4 +28,14 @@ export interface WorkspaceManager {
 
 	// 清理
 	clear(): Promise<void>;
+}
+
+export interface WorkspaceEvents {
+	"state:updated": (state: WorkspaceState) => void;
+	"file:saved": (path: string) => void;
+	"file:deleted": (path: string) => void;
+	"memory:added": (memory: TaskMemory) => void;
+	"memory:updated": (memory: TaskMemory) => void;
+	"memory:cleared": void;
+	cleared: void;
 }

@@ -1,50 +1,31 @@
-import { type TaskMemory } from "../memory/types";
-import { type Task } from "../tasks/types";
-import { type Tool, type ToolResult } from "../tools/types";
-
-export type ExecutionStatus =
-	| "pending"
-	| "running"
-	| "paused"
-	| "completed"
-	| "failed";
-export type StepType = "analysis" | "action" | "reflection";
-
-export interface ExecutionState {
-	status: ExecutionStatus;
-	step: number;
-	results: any[];
-	error?: Error;
-	startTime?: number;
-}
-
+import type { TaskMemory, TaskStatus } from "../../types";
+import { BaseTask } from "../../types";
+import type { Tool } from "../tools/types";
+import { ActionStep } from "../../types";
+import { Task } from "../tasks/types";
 export interface ExecutionContext {
-	task: Task;
 	goal: string;
-	memory: TaskMemory[];
+	task: ExecutionTask;
+	taskGroup?: {
+		id: string;
+		completedTasks: string[];
+		sharedState: Record<string, any>;
+	};
 	tools: Record<string, Tool>;
-	state: ExecutionState;
-}
-
-export interface ExecutionStep {
-	id: string;
-	type: StepType;
-	action: string;
-	input: any;
-	output: any;
-	tools?: string[];
-	status: "pending" | "running" | "completed" | "failed";
-	startTime?: number;
-	endTime?: number;
-	attempts?: number;
-	expectedOutcome?: string;
-	_toolsMap?: Record<string, Tool>;
+	state: {
+		status: TaskStatus;
+		startTime?: number;
+		step: number;
+		results: any[];
+		error?: Error;
+	};
+	memory: TaskMemory[];
 }
 
 export interface ExecutionResult {
 	success: boolean;
-	output: any;
-	steps: ExecutionStep[];
+	output: any[];
+	steps: ActionStep[];
 	metrics: {
 		duration: number;
 		toolsUsed: string[];
@@ -52,33 +33,21 @@ export interface ExecutionResult {
 	};
 }
 
-export interface ExecutionStrategy {
-	analyze(context: ExecutionContext): Promise<{
-		plan: ExecutionStep[];
-		requiredTools: string[];
-		estimatedSteps: number;
-	}>;
-
-	perform(
-		step: ExecutionStep,
-		context: ExecutionContext,
-	): Promise<{
-		success: boolean;
-		output: any;
-		nextStep?: ExecutionStep;
-	}>;
-
-	reflect(
-		result: any,
-		context: ExecutionContext,
-	): Promise<{
-		success: boolean;
-		improvements?: string[];
-		memory?: Partial<TaskMemory>;
-	}>;
+// 在已有类型定义后添加
+export type StepType = "analysis" | "action" | "reflection";
+// 执行相关
+export interface ExecutionTask extends BaseTask {
+	executionContext?: {
+		startTime?: number;
+		endTime?: number;
+		attempts: number;
+		toolsUsed: string[];
+		memoryAccessed: string[];
+	};
 }
 
 export interface ToolExecutor {
+	initialize(): Promise<void>;
 	getAvailableTools(): Promise<Record<string, Tool>>;
 	selectTool(context: ExecutionContext, requirement: string): Promise<Tool>;
 	executeTool(
@@ -91,24 +60,34 @@ export interface ToolExecutor {
 	}>;
 }
 
-// 事件类型
 export type ExecutionEvent =
-	| "stepStart"
-	| "stepComplete"
-	| "error"
+	| "step:started"
+	| "step:completed"
+	| "step:failed"
+	| "execution:completed"
+	| "execution:failed"
 	| "pause"
 	| "resume"
-	| "complete";
+	| "initialized"
+	| "error";
 
 export interface ExecutionEventMap {
-	stepStart: { step: ExecutionStep };
-	stepComplete: { step: ExecutionStep; result: any };
-	error: { error: Error; step?: ExecutionStep };
+	"step:started": { task: Task; step: ActionStep };
+	"step:completed": { task: Task; step: ActionStep; result: any };
+	"step:failed": { task: Task; step: ActionStep; error: Error };
+	"execution:completed": ExecutionTask;
+	"execution:failed": { task: ExecutionTask; error: Error };
 	pause: { reason?: string };
 	resume: void;
-	complete: { result: ExecutionResult };
+	initialized: void;
+	error: Error;
 }
 
-export type CacheConfig = {
-	[key: string]: number;
-};
+export interface CacheConfig {
+	enabled: boolean;
+	ttl: number;
+	maxSize: number;
+	allowedTools?: string[];
+	toolSpecificTTL?: Record<string, number>;
+	default: number;
+}

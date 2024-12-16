@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import styles from "../styles/QuestionInput.module.scss";
 
 import { Modal, List, message } from "antd";
-import { resetTarotBalance } from "@/app/api/backend/user";
+import { resetTarotBalance } from "@/app/services/api/tarot";
 import { useUserStore } from "@/app/store";
 import { QRCode } from "antd/lib";
 import { useRouter } from "next/navigation";
