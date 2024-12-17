@@ -26,7 +26,7 @@ export class TaskManager extends EventEmitter {
 
 	// 添加任务
 	addTask(task: Task): void {
-		console.log(`[TaskManager] Adding task:`, task);
+		// console.log(`[TaskManager] Adding task:`, task);
 
 		// 确保任务有有效的 ID
 		if (!task.id) {
@@ -53,8 +53,8 @@ export class TaskManager extends EventEmitter {
 			throw new Error(`Failed to add task ${task.id}`);
 		}
 
-		console.log(`[TaskManager] Task ${task.id} added successfully:`, addedTask);
-		console.log(`[TaskManager] Current task count:`, this.tasks.size);
+		// console.log(`[TaskManager] Task ${task.id} added successfully:`, addedTask);
+		// console.log(`[TaskManager] Current task count:`, this.tasks.size);
 
 		// 调试当前状态
 

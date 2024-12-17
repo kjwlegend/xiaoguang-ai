@@ -20,6 +20,17 @@ export interface ExecutionContext {
 		error?: Error;
 	};
 	memory: TaskMemory[];
+	taskAnalysisHistory?: TaskAnalysisHistory;
+}
+
+export interface TaskAnalysisHistory {
+	goal: string;
+	steps: {
+		id: string;
+		type: string;
+		content: string;
+		tools?: string[];
+	}[];
 }
 
 export interface ExecutionResult {

@@ -71,7 +71,20 @@ export type MemoryType =
 	| "error" // 错误记录
 	| "concept" // 概念知识
 	| "reflection" // 反思总结
-	| "validation"; // 验证结果
+	| "validation" // 验证结果
+	| "search"; // 搜索记忆
+
+export interface ReflectionQuality {
+	score: number; // 1-10 rating
+	strengths: string[];
+	weaknesses: string[];
+}
+
+export interface ReflectionLearning {
+	concept: string;
+	context: string;
+	importance: number; // 1-5 rating
+}
 
 export interface TaskMemory {
 	id: string;
@@ -96,11 +109,24 @@ export interface TaskMemory {
 		useCount?: number;
 		lastAccessed?: string;
 		successRate?: number;
-		improvements?: Array<{
-			type: "process" | "output" | "efficiency";
-			description: string;
-			priority: "high" | "medium" | "low";
-		}>;
+		reflection?: {
+			success: boolean;
+			quality: number; // 1-10 rating
+			strengths: string[];
+			weaknesses: string[];
+			improvements: Array<{
+				type: "process" | "output" | "efficiency";
+				description: string;
+				priority: "high" | "medium" | "low";
+			}>;
+			learnings: Array<{
+				concept: string;
+				context: string;
+				importance: number; // 1-5 rating
+			}>;
+			needsReplanning: boolean;
+			replanningReason?: string;
+		};
 	};
 }
 

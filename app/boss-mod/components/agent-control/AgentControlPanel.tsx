@@ -70,7 +70,7 @@ export function AgentControlPanel() {
 	useEffect(() => {
 		// 处理新任务添加事件
 		const handleTaskAdded = (task: BaseTask) => {
-			console.log("[AgentControl] Task added:", task);
+			// console.log("[AgentControl] Task added:", task);
 		};
 
 		// 处理任务状态更新事件

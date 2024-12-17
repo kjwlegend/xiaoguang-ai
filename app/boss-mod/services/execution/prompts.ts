@@ -1,18 +1,21 @@
 import { type Task } from "../tasks/types";
 import { type Tool } from "../tools/types";
 import { type TaskMemory } from "../../types";
-
+import { type TaskAnalysisHistory } from "./types";
 export const ANALYSIS_PROMPT = (
 	task: Task,
 	tools: Tool[],
 	recentMemories: TaskMemory[],
+	taskAnalysisHistory?: TaskAnalysisHistory,
 ) => `
 You are an AI agent tasked with analyzing and creating an execution plan.
 Analyze the following task and break it down into executable steps.
 
+
 Task Description:
 ${task.description}
 
+<availableTools>
 Available Tools:
 ${tools
 	.map(
@@ -24,8 +27,34 @@ ${Object.entries(t.parameters.properties)
 	)
 	.join("\n")}
 
+
 NOTE: if there's no available tools, you should not put any tools in the plan, 
 output as "tools": []
+
+</availableTools>
+
+<previousTaskAnalysisHistory>
+Previous Task Analysis History:
+${
+	taskAnalysisHistory
+		? `
+Goal: ${taskAnalysisHistory.goal}
+Steps Already Taken (DO NOT REPEAT THESE STEPS):
+${taskAnalysisHistory.steps
+	.map(
+		(step, i) => `
+${i + 1}. ${step.content}
+   Type: ${step.type}
+   Tools Used: ${step.tools?.join(", ") || "none"}
+`,
+	)
+	.join("")}
+`
+		: "No previous analysis history available"
+}
+</previousTaskAnalysisHistory>
+
+<recentMemories>
 
 Consider these recent related task executions and their outcomes:
 ${recentMemories
@@ -38,30 +67,37 @@ ${recentMemories
 	)
 	.join("\n")}
 
-  
+</recentMemories>
 
 Please analyze this task considering:
-1. Previous actions already taken in related tasks
+1. Previous actions already taken in related tasks and analysis history
 2. Available tools and their capabilities
 3. Dependencies and prerequisites
 4. Optimal execution order
 
 Provide a step-by-step plan that:
-- Avoids duplicating steps already completed in related tasks
-- Builds upon existing progress
+- Strictly avoids duplicating steps from the previous analysis history
+- Builds upon existing progress and continues from where previous steps left off
 - Maintains execution context between steps
 - Each step should be concrete and actionable
 - Add expectedOutcome for validation
 
-
 Create a detailed execution plan with these guidelines:
-1. Breaks down the task into specific steps
-2. Identifies required tools for each step
+1. Breaks down the remaining work into specific steps
+2. Identifies required tools for each new step
 3. Considers dependencies between steps
+4. Ensures no redundancy with previously completed steps
 
+Before providing your plan, strictly verify:
+1. Each step must provide unique value beyond what was already accomplished
+2. Steps must clearly advance beyond previous progress
+3. Steps must not duplicate functionality from previous steps
 
-
-
+IMPORTANT: Any step that appears similar to a previous step will be automatically rejected.
+Your plan will be validated against these criteria:
+- Each step must be unique and provide new value
+- Each step must clearly advance beyond the previous progress
+- Steps that merely rephrase previous actions are not allowed
 
 Respond with a JSON object in this exact format:
 {
@@ -102,6 +138,8 @@ available action types:
 	| "output";
 
 </actionType>
+
+
 
 `;
 
@@ -150,6 +188,10 @@ Task Information:
 
 Execution Results:
 ${JSON.stringify(results, null, 2)}
+
+output rules:
+1. you should output the results in json format
+2. you should output the results in the same core language as the task description and results
 
 Analyze the results and respond in this exact format:
 

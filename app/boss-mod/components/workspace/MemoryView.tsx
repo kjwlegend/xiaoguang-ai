@@ -236,66 +236,278 @@ function MemoryCard({
 }
 
 function MemoryDetail({ memory }: { memory: TaskMemory }) {
-	return (
-		<div className="h-[80vh] space-y-4 overflow-y-auto">
-			<div className="flex items-center space-x-2">
-				<Badge variant="outline" className={getTypeStyle(memory.type)}>
-					{getTypeLabel(memory.type)}
-				</Badge>
-				<span className="text-sm text-muted-foreground">
-					{memory.timestamp}
-				</span>
-			</div>
+	const isReflection = memory.type === "reflection";
+	const reflection = memory.metadata?.reflection;
 
-			{/* 任务上下文 */}
-			<div className="rounded-lg bg-muted p-4">
-				<h4 className="mb-2 text-sm font-medium">任务上下文</h4>
-				<div className="space-y-2">
-					<div className="flex items-center space-x-2">
-						<Link className="h-4 w-4" />
-						<span className="text-sm">
-							任务类型: {memory.taskContext.taskType}
-						</span>
-					</div>
-					<div className="flex items-center space-x-2">
-						<Wrench className="h-4 w-4" />
-						<span className="text-sm">
-							使用工具: {memory.taskContext.toolsUsed.join(", ")}
-						</span>
-					</div>
+	return (
+		<div className="h-[80vh] space-y-6 overflow-y-auto p-2">
+			{/* 头部信息 */}
+			<div className="flex items-center justify-between">
+				<div className="flex items-center gap-2">
+					<Badge variant="outline" className={getTypeStyle(memory.type)}>
+						{getTypeLabel(memory.type)}
+					</Badge>
+					<span className="text-sm text-muted-foreground">ID: {memory.id}</span>
+				</div>
+				<div className="flex items-center gap-2 text-sm text-muted-foreground">
+					<Clock className="h-4 w-4" />
+					<time dateTime={memory.timestamp}>
+						{new Date(memory.timestamp).toLocaleString()}
+					</time>
 				</div>
 			</div>
 
-			{/* 记忆内容 */}
+			{/* 主要内容 */}
 			<div className="space-y-2">
 				<h4 className="text-sm font-medium">记忆内容</h4>
-				<p className="whitespace-pre-wrap text-sm">{memory.content}</p>
+				<ScrollArea className="h-[200px]">
+					<div className="rounded-lg border bg-card p-4">
+						<p className="whitespace-pre-wrap text-sm">{memory.content}</p>
+					</div>
+				</ScrollArea>
+			</div>
+
+			{/* 反思质量评估 */}
+			{isReflection && reflection && (
+				<div className="space-y-2">
+					<h4 className="text-sm font-medium">反思评估</h4>
+					<Card className="p-4">
+						<div className="space-y-4">
+							<div className="flex items-center justify-between">
+								<div className="flex items-center gap-2">
+									<Badge
+										variant={reflection.success ? "success" : "destructive"}
+									>
+										{reflection.success ? "成功" : "失败"}
+									</Badge>
+									<span className="text-sm font-medium">
+										质量评分: {reflection.quality}/10
+									</span>
+								</div>
+								{reflection.needsReplanning && (
+									<Badge variant="warning">需要重新规划</Badge>
+								)}
+							</div>
+
+							<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+								<div className="space-y-2">
+									<h5 className="text-sm font-medium text-green-600">优势</h5>
+									<ul className="space-y-1">
+										{reflection.strengths.map((strength, idx) => (
+											<li key={idx} className="text-sm">
+												• {strength}
+											</li>
+										))}
+									</ul>
+								</div>
+								<div className="space-y-2">
+									<h5 className="text-sm font-medium text-red-600">不足</h5>
+									<ul className="space-y-1">
+										{reflection.weaknesses.map((weakness, idx) => (
+											<li key={idx} className="text-sm">
+												• {weakness}
+											</li>
+										))}
+									</ul>
+								</div>
+							</div>
+						</div>
+					</Card>
+				</div>
+			)}
+
+			{/* 改进建议 */}
+			{isReflection &&
+				reflection?.improvements &&
+				reflection.improvements.length > 0 && (
+					<div className="space-y-2">
+						<h4 className="text-sm font-medium">改进建议</h4>
+						<Card className="p-4">
+							<div className="space-y-3">
+								<div className="flex flex-col gap-2">
+									{reflection.improvements.map((improvement, index) => (
+										<div
+											key={index}
+											className="flex items-start gap-2 rounded-lg border p-2 text-sm"
+										>
+											<Badge
+												variant={
+													improvement.priority === "high"
+														? "destructive"
+														: improvement.priority === "medium"
+															? "default"
+															: "secondary"
+												}
+											>
+												{improvement.type}
+											</Badge>
+											<p>{improvement.description}</p>
+										</div>
+									))}
+								</div>
+							</div>
+						</Card>
+					</div>
+				)}
+
+			{/* 学习收获 */}
+			{isReflection &&
+				reflection?.learnings &&
+				reflection.learnings.length > 0 && (
+					<div className="space-y-2">
+						<h4 className="text-sm font-medium">学习收获</h4>
+						<div className="grid grid-cols-1 gap-4">
+							{reflection.learnings.map((learning, idx) => (
+								<Card key={idx} className="p-4">
+									<div className="space-y-2">
+										<div className="flex items-center justify-between">
+											<h5 className="font-medium">{learning.concept}</h5>
+											<Badge variant="outline">
+												重要性: {learning.importance}/5
+											</Badge>
+										</div>
+										<p className="text-sm text-muted-foreground">
+											应用场景: {learning.context}
+										</p>
+									</div>
+								</Card>
+							))}
+						</div>
+					</div>
+				)}
+
+			{/* 任务上下文 */}
+			<div className="space-y-4">
+				<h4 className="text-sm font-medium">任务上下文</h4>
+				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+					<Card className="p-4">
+						<div className="space-y-3">
+							<div className="flex items-center gap-2">
+								<Link className="h-4 w-4" />
+								<span className="text-sm font-medium">任务信息</span>
+							</div>
+							<div className="space-y-2 text-sm">
+								<p>任务ID: {memory.taskContext.taskId}</p>
+								<p>任务目标: {memory.taskContext.taskGoal}</p>
+								<p>任务类型: {memory.taskContext.taskType}</p>
+								<p>问题领域: {memory.taskContext.problemDomain}</p>
+							</div>
+						</div>
+					</Card>
+
+					<Card className="p-4">
+						<div className="space-y-3">
+							<div className="flex items-center gap-2">
+								<Wrench className="h-4 w-4" />
+								<span className="text-sm font-medium">使用工具</span>
+							</div>
+							<div className="flex flex-wrap gap-2">
+								{memory.taskContext.toolsUsed.map((tool) => (
+									<Badge key={tool} variant="secondary">
+										{tool}
+									</Badge>
+								))}
+							</div>
+						</div>
+					</Card>
+				</div>
 			</div>
 
 			{/* 关联信息 */}
-			<div className="space-y-2">
+			<div className="space-y-4">
 				<h4 className="text-sm font-medium">关联信息</h4>
-				<div className="flex flex-wrap gap-2">
-					{memory.relationships.concepts.map((concept) => (
-						<Badge key={concept} variant="outline">
-							{concept}
-						</Badge>
-					))}
+				<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+					<Card className="p-4">
+						<div className="space-y-3">
+							<div className="flex items-center gap-2">
+								<Brain className="h-4 w-4" />
+								<span className="text-sm font-medium">相关概念</span>
+							</div>
+							<div className="flex flex-wrap gap-2">
+								{memory.relationships.concepts.map((concept) => (
+									<Badge key={concept} variant="outline">
+										{concept}
+									</Badge>
+								))}
+							</div>
+						</div>
+					</Card>
+
+					<Card className="p-4">
+						<div className="space-y-3">
+							<div className="flex items-center gap-2">
+								<Link className="h-4 w-4" />
+								<span className="text-sm font-medium">相关任务</span>
+							</div>
+							<div className="flex flex-wrap gap-2">
+								{memory.relationships.relatedTasks.map((taskId) => (
+									<Badge key={taskId} variant="outline">
+										{taskId}
+									</Badge>
+								))}
+							</div>
+						</div>
+					</Card>
+
+					<Card className="p-4">
+						<div className="space-y-3">
+							<div className="flex items-center gap-2">
+								<Tag className="h-4 w-4" />
+								<span className="text-sm font-medium">标签</span>
+							</div>
+							<div className="flex flex-wrap gap-2">
+								{memory.metadata?.tags?.map((tag) => (
+									<Badge key={tag} variant="secondary">
+										{tag}
+									</Badge>
+								))}
+							</div>
+						</div>
+					</Card>
 				</div>
 			</div>
 
-			{/* 使用统计 */}
-			<div className="flex items-center space-x-4 text-sm text-muted-foreground">
-				<div className="flex items-center space-x-1">
-					<Brain className="h-4 w-4" />
-					<span>使用 {memory.metadata?.useCount ?? 0} 次</span>
-				</div>
-				<div className="flex items-center space-x-1">
-					<Clock className="h-4 w-4" />
-					<span>
-						成功率 {(memory.metadata?.successRate ?? 0 * 100).toFixed(0)}%
-					</span>
-				</div>
+			{/* 元数据和统计 - 移除改进建议部分 */}
+			<div className="space-y-4">
+				<h4 className="text-sm font-medium">使用统计</h4>
+				<Card className="p-4">
+					<div className="space-y-3">
+						<div className="flex items-center gap-2">
+							<Brain className="h-4 w-4" />
+							<span className="text-sm font-medium">使用情况</span>
+						</div>
+						<div className="grid grid-cols-2 gap-4 text-sm">
+							<div>
+								<p className="text-muted-foreground">使用次数</p>
+								<p className="text-xl font-semibold">
+									{memory.metadata?.useCount ?? 0}
+								</p>
+							</div>
+							<div>
+								<p className="text-muted-foreground">成功率</p>
+								<p className="text-xl font-semibold">
+									{((memory.metadata?.successRate ?? 0) * 100).toFixed(0)}%
+								</p>
+							</div>
+							<div>
+								<p className="text-muted-foreground">重要性</p>
+								<p className="text-xl font-semibold">
+									{memory.metadata?.importance ?? 0}
+								</p>
+							</div>
+							<div>
+								<p className="text-muted-foreground">最后访问</p>
+								<p className="text-sm">
+									{memory.metadata?.lastAccessed
+										? new Date(
+												memory.metadata.lastAccessed,
+											).toLocaleDateString()
+										: "从未"}
+								</p>
+							</div>
+						</div>
+					</div>
+				</Card>
 			</div>
 		</div>
 	);

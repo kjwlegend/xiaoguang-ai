@@ -3,6 +3,8 @@ import type {
 	MemoryQuery,
 	MemorySearchResult,
 	MemoryAnalytics,
+	BaseTask,
+	ActionStep,
 } from "../../types";
 
 export interface MemoryService {
@@ -13,9 +15,12 @@ export interface MemoryService {
 	deleteMemory(id: string): Promise<void>;
 
 	// 高级查询
-	searchMemories(query: MemoryQuery): Promise<MemorySearchResult[]>;
 	findSimilarMemories(memory: TaskMemory): Promise<TaskMemory[]>;
 	getMemoryAnalytics(): Promise<MemoryAnalytics>;
+
+	findContextMemories(task: BaseTask, limit?: number): Promise<TaskMemory[]>;
+	findStepMemories(step: ActionStep, limit?: number): Promise<TaskMemory[]>;
+	findAnalysisMemories(task: BaseTask, limit?: number): Promise<TaskMemory[]>;
 
 	// 记忆管理
 	consolidateMemories(domain: string): Promise<void>;

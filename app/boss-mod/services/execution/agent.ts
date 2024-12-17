@@ -25,6 +25,7 @@ import { ClientLLMService } from "@/app/services/llm/client-service";
 import { ToolResultCache } from "./cache";
 import { TaskManager } from "../tasks/manager";
 import { workspaceManager } from "../workspace/manager";
+import { TaskAnalysisHistory } from "./types";
 
 export class ExecutionAgent extends EventEmitter {
 	private context: ExecutionContext | null = null;
@@ -122,6 +123,25 @@ export class ExecutionAgent extends EventEmitter {
 			const analysis = await this.analyzeWithLLM(task, availableTools);
 			console.log("Analysis result:", analysis);
 
+			const taskAnalysisHistory: TaskAnalysisHistory = {
+				goal: this.context.goal,
+				steps: analysis.plan.map((step) => ({
+					id: step.id,
+					type: step.type,
+					content: step.content,
+					tools: step.tools,
+				})),
+			};
+
+			if (!this.context.taskAnalysisHistory) {
+				this.context.taskAnalysisHistory = taskAnalysisHistory;
+			} else {
+				this.context.taskAnalysisHistory.steps = [
+					...this.context.taskAnalysisHistory.steps,
+					...taskAnalysisHistory.steps,
+				];
+			}
+
 			// 3. 执行阶段
 			console.log("\n3. Starting Execution Phase...");
 			for (const step of analysis.plan) {
@@ -201,15 +221,33 @@ export class ExecutionAgent extends EventEmitter {
 			console.log("\n6. Storing Execution Memory...");
 			await this.storeExecutionMemory({
 				memory: {
-					content: reflectionResponse.content,
+					content: `Task Reflection:\n${JSON.stringify(reflection, null, 2)}`,
 					type: "reflection",
 					metadata: {
-						importance: 0,
+						importance: Math.ceil(reflection.quality.score / 2),
 						useCount: 0,
 						lastAccessed: new Date().toISOString(),
-						successRate: 1.0,
-						tags: ["execution", "reflection"],
-						improvements: reflection.improvements,
+						successRate: reflection.success ? 1.0 : 0.0,
+						tags: [
+							"reflection",
+							...(reflection.success ? ["successful"] : ["failed"]),
+							...(reflection.needsReplanning ? ["needs_replanning"] : []),
+						],
+						reflection: {
+							success: reflection.success,
+							quality: reflection.quality.score,
+							strengths: reflection.quality.strengths,
+							weaknesses: reflection.quality.weaknesses,
+							improvements: reflection.improvements,
+							learnings: reflection.learnings,
+							needsReplanning: reflection.needsReplanning,
+							replanningReason: reflection.replanningReason,
+						},
+					},
+					relationships: {
+						relatedTasks: [this.context?.task.id || ""],
+						dependencies: this.context?.task.dependencies || [],
+						concepts: reflection.learnings.map((l) => l.concept),
 					},
 				},
 			});
@@ -268,24 +306,13 @@ export class ExecutionAgent extends EventEmitter {
 	}
 
 	private async initializeContext(task: Task): Promise<ExecutionContext> {
-		console.log("[ExecutionAgent] Initializing context for task:", task);
-
-		console.log("[ExecutionAgent] Searching memories with params:", {
-			taskType: task.metadata?.type,
-			domain: task.metadata?.domain,
-			importance: 3,
-		});
-
 		const state = await workspaceManager.getState();
 
 		let memory: TaskMemory[] = [];
 		try {
-			const searchResults = await this.memoryService.searchMemories({
-				taskType: task.metadata?.type,
-				domain: task.metadata?.domain,
-				importance: 3,
-			});
-			memory = searchResults[0]?.memories || [];
+			const contextMemories =
+				await this.memoryService.findContextMemories(task);
+			memory = contextMemories || [];
 		} catch (error) {
 			console.error("[ExecutionAgent] Error fetching memories:", error);
 			memory = [];
@@ -293,8 +320,11 @@ export class ExecutionAgent extends EventEmitter {
 
 		console.log("[ExecutionAgent] Found memories:", memory);
 
-		// 不再在这里加载所有工具
-		const context = {
+		// 检查是否存在现有上下文
+		const existingContext = this.context;
+
+		// 创建新的上下文，保留现有的分析历史（如果存在）
+		const context: ExecutionContext = {
 			task,
 			goal: state.goal,
 			memory,
@@ -305,6 +335,10 @@ export class ExecutionAgent extends EventEmitter {
 				results: [],
 				startTime: Date.now(),
 			},
+			// 如果存在现有的分析历史，则保留它
+			...(existingContext?.taskAnalysisHistory && {
+				taskAnalysisHistory: existingContext.taskAnalysisHistory,
+			}),
 		};
 
 		console.log("[ExecutionAgent] Initialized context:", context);
@@ -335,15 +369,15 @@ export class ExecutionAgent extends EventEmitter {
 		});
 	}
 
-	async storeExecutionMemory(reflection: {
+	async storeExecutionMemory(data: {
 		memory?: Partial<TaskMemory>;
 	}): Promise<void> {
-		if (!reflection.memory || !this.context) return;
+		if (!data.memory || !this.context) return;
 
 		const memory: TaskMemory = {
 			id: `memory-${Date.now()}`,
-			type: reflection.memory.type || "reflection",
-			content: reflection.memory.content || "",
+			type: data.memory.type || "reflection",
+			content: data.memory.content || "",
 			timestamp: new Date().toISOString(),
 			taskContext: {
 				taskId: this.context.task.id,
@@ -355,15 +389,24 @@ export class ExecutionAgent extends EventEmitter {
 			relationships: {
 				relatedTasks: [this.context.task.id],
 				dependencies: this.context.task.dependencies,
-				concepts: reflection.memory.relationships?.concepts || [],
+				concepts: data.memory.relationships?.concepts || [],
 			},
 			metadata: {
-				importance: 3,
+				importance: data.memory.metadata?.importance || 3,
 				useCount: 0,
 				lastAccessed: new Date().toISOString(),
-				successRate: 1.0,
-				tags: [],
-				improvements: reflection.memory?.metadata?.improvements || [],
+				successRate: data.memory.metadata?.successRate || 1.0,
+				tags: data.memory.metadata?.tags || [],
+				reflection: data.memory.metadata?.reflection && {
+					success: data.memory.metadata.reflection.success,
+					quality: data.memory.metadata.reflection.quality,
+					strengths: data.memory.metadata.reflection.strengths,
+					weaknesses: data.memory.metadata.reflection.weaknesses,
+					improvements: data.memory.metadata.reflection.improvements,
+					learnings: data.memory.metadata.reflection.learnings,
+					needsReplanning: data.memory.metadata.reflection.needsReplanning,
+					replanningReason: data.memory.metadata.reflection.replanningReason,
+				},
 			},
 		};
 
@@ -376,21 +419,17 @@ export class ExecutionAgent extends EventEmitter {
 	) {
 		try {
 			// 获取相关任务的记忆
-			const relatedMemories = await this.memoryService.searchMemories({
-				taskType: task.metadata?.type,
-				domain: task.metadata?.domain,
-				// 添加时间范围限制，确保获取最近的相关记忆
-				timeRange: {
-					start: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 最近24小时
-					end: new Date().toISOString(),
-				},
-			});
+			const relatedMemories =
+				await this.memoryService.findAnalysisMemories(task);
+			console.log("[ExecutionAgent] Related memories:", relatedMemories);
 
+			const taskAnalysisHistory = this.context?.taskAnalysisHistory;
 			// 构建增强的分析提示
 			const enhancedPrompt = ANALYSIS_PROMPT(
 				task,
 				Object.values(availableTools),
-				relatedMemories[0]?.memories || [],
+				relatedMemories || [],
+				taskAnalysisHistory,
 			);
 
 			const response = await this.llmService.chat(
@@ -400,7 +439,7 @@ export class ExecutionAgent extends EventEmitter {
 						content: enhancedPrompt,
 					},
 				],
-				{ model: "gpt-4o-mini" },
+				{ model: "gpt-4o" },
 			);
 
 			const analysis = parseAnalysisResponse(response.content);
@@ -467,6 +506,7 @@ export class ExecutionAgent extends EventEmitter {
 		delete step._toolsMap;
 		context.tools = stepTools;
 
+		const stepMemories = await this.memoryService.findStepMemories(step);
 		try {
 			// 构建上下文提示
 			const contextPrompt = {
@@ -487,22 +527,7 @@ export class ExecutionAgent extends EventEmitter {
 					currentStepNumber: context.state.step,
 					results: context.state.results,
 				},
-				relevantMemories: context.memory
-					.filter((mem) => {
-						const isRelevantType =
-							mem.taskContext.taskType === context.task.metadata?.type;
-						const isRelevantDomain =
-							mem.taskContext.problemDomain === context.task.metadata?.domain;
-						const isHighImportance = (mem.metadata?.importance || 0) >= 3;
-						return isRelevantType || isRelevantDomain || isHighImportance;
-					})
-					.slice(0, 5)
-					.map((mem) => ({
-						content: mem.content,
-						taskType: mem.taskContext.taskType,
-						toolsUsed: mem.taskContext.toolsUsed,
-						successRate: mem.metadata?.successRate || 0,
-					})),
+				relevantMemories: stepMemories,
 			};
 
 			// 构建工具函数定义
@@ -579,7 +604,7 @@ export class ExecutionAgent extends EventEmitter {
 				fromCache: false,
 			};
 
-			// 在��骤执行完成后立即存储记忆
+			// 在骤执行完成后立即存储记忆
 			await this.storeStepMemory({
 				memory: {
 					type: "experience",
@@ -649,7 +674,7 @@ export class ExecutionAgent extends EventEmitter {
 		step: ActionStep,
 		context: ExecutionContext,
 	): Promise<{ isValid: boolean; reason?: string }> {
-		// 基本验证
+		// ��本验证
 		if (!result) {
 			return { isValid: false, reason: "Empty result" };
 		}

@@ -1,0 +1,35 @@
+"filename", "language", "TypeScript", "TypeScript JSX", "comment", "blank", "total"
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\AgentControlPanel.tsx", "TypeScript JSX", 0, 37, 15, 4, 56
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\TaskQueue.tsx", "TypeScript JSX", 0, -29, 0, -4, -33
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workspace\ActionsView.tsx", "TypeScript JSX", 0, -46, 2, -2, -46
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workspace\MemoryView.tsx", "TypeScript JSX", 0, 55, 3, 8, 66
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workspace\PlanningView.tsx", "TypeScript JSX", 0, -48, -9, -1, -58
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\contexts\service-context.tsx", "TypeScript JSX", 0, 34, 2, 9, 45
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\contexts\workspace.tsx", "TypeScript JSX", 0, 2, 0, 0, 2
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\layout.tsx", "TypeScript JSX", 0, 3, 0, 0, 3
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\actions\index.ts", "TypeScript", -27, 0, -2, -4, -33
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\agent.ts", "TypeScript", 81, 0, 10, 26, 117
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\parser.ts", "TypeScript", -12, 0, 0, -1, -13
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\prompts.ts", "TypeScript", 39, 0, 0, 12, 51
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\tool-executor.ts", "TypeScript", 2, 0, 1, 1, 4
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\types.ts", "TypeScript", -2, 0, 0, -2, -4
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\memory\index.ts", "TypeScript", 52, 0, 13, 20, 85
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\memory\types.ts", "TypeScript", 4, 0, 0, -2, 2
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\index.ts", "TypeScript", -46, 0, -4, -4, -54
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\llm.ts", "TypeScript", -10, 0, 0, 0, -10
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\parser.ts", "TypeScript", -23, 0, 0, -3, -26
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\prompts.ts", "TypeScript", 37, 0, 0, 6, 43
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\reflection.ts", "TypeScript", -30, 0, 1, -6, -35
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\service-manager.ts", "TypeScript", 343, 0, 31, 63, 437
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\storage\indexed-db.ts", "TypeScript", 12, 0, 0, -2, 10
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\storage\types.ts", "TypeScript", 6, 0, 2, 2, 10
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\manager-types.ts", "TypeScript", 0, 0, 0, 1, 1
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\manager.ts", "TypeScript", 21, 0, 12, 6, 39
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\queue-types.ts", "TypeScript", 0, 0, 0, 1, 1
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\queue.ts", "TypeScript", 23, 0, 0, 3, 26
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\types.ts", "TypeScript", 2, 0, 0, 0, 2
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\workspace\manager.ts", "TypeScript", 164, 0, 13, 24, 201
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\services\workspace\types.ts", "TypeScript", 11, 0, 0, 1, 12
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\types\index.ts", "TypeScript", 24, 0, 0, 2, 26
+"d:\codes\ChatGPT-Next-Web\app\boss-mod\utils\common.ts", "TypeScript", 28, 0, 0, 2, 30
+"Total", "-", 699, 8, 90, 160, 957

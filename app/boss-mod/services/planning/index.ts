@@ -79,23 +79,23 @@ export class PlanningService extends EventEmitter {
 			initialPlan = this.reassignTaskIds(initialPlan);
 			initialPlan = this.rebuildDependencies(initialPlan);
 
-			// 3. 反思和优化
-			const reflection = await this.reflectionService.reflect(initialPlan);
+			// // 3. 反思和优化
+			// const reflection = await this.reflectionService.reflect(initialPlan);
 
-			// 4. 如果需要，进
-			let finalPlan = initialPlan;
-			if (reflection.confidence < 0.8 || hasSeriousIssues(reflection)) {
-				finalPlan = await this.reflectionService.refine(
-					initialPlan,
-					reflection,
-				);
-			}
+			// // 4. 如果需要，进
+			// let finalPlan = initialPlan;
+			// if (reflection.confidence < 0.8 || hasSeriousIssues(reflection)) {
+			// 	finalPlan = await this.reflectionService.refine(
+			// 		initialPlan,
+			// 		reflection,
+			// 	);
+			// }
 
 			// 5. 注任务到任务管理器
-			this.registerTasks(finalPlan);
+			this.registerTasks(initialPlan);
 
 			// 6. 添加元数据并保存当前计划
-			this.currentPlan = addMetadata(finalPlan, context, startTime);
+			this.currentPlan = addMetadata(initialPlan, context, startTime);
 
 			return this.currentPlan;
 		} catch (error) {

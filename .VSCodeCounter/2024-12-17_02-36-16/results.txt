@@ -1,0 +1,107 @@
+Date : 2024-12-17 02:36:16
+Directory : d:\codes\ChatGPT-Next-Web\app\boss-mod
+Total : 58 files,  8595 codes, 591 comments, 1354 blanks, all 10540 lines
+
+Languages
++----------------+------------+------------+------------+------------+------------+
+| language       | files      | code       | comment    | blank      | total      |
++----------------+------------+------------+------------+------------+------------+
+| TypeScript     |         35 |      5,303 |        427 |        897 |      6,627 |
+| TypeScript JSX |         20 |      2,800 |        164 |        334 |      3,298 |
+| Markdown       |          2 |        479 |          0 |        123 |        602 |
+| Draw.io        |          1 |         13 |          0 |          0 |         13 |
++----------------+------------+------------+------------+------------+------------+
+
+Directories
++---------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                                  | files      | code       | comment    | blank      | total      |
++---------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                                     |         58 |      8,595 |        591 |      1,354 |     10,540 |
+| . (Files)                                                                             |          3 |        533 |          3 |        136 |        672 |
+| components                                                                            |         14 |      2,628 |        157 |        295 |      3,080 |
+| components\agent-control                                                              |          6 |        648 |         50 |         84 |        782 |
+| components\output                                                                     |          3 |        237 |         10 |         32 |        279 |
+| components\workbench                                                                  |          1 |        310 |         33 |         43 |        386 |
+| components\workspace                                                                  |          4 |      1,433 |         64 |        136 |      1,633 |
+| contexts                                                                              |          2 |         86 |          4 |         19 |        109 |
+| services                                                                              |         34 |      5,074 |        417 |        871 |      6,362 |
+| services (Files)                                                                      |          2 |        359 |         31 |         64 |        454 |
+| services\execution                                                                    |          7 |      1,261 |         86 |        205 |      1,552 |
+| services\memory                                                                       |          2 |        482 |         53 |        107 |        642 |
+| services\planning                                                                     |          8 |      1,266 |        113 |        238 |      1,617 |
+| services\storage                                                                      |          2 |        163 |         11 |         36 |        210 |
+| services\tasks                                                                        |          6 |        434 |         63 |         88 |        585 |
+| services\tools                                                                        |          5 |        761 |         32 |         72 |        865 |
+| services\tools (Files)                                                                |          3 |        197 |          6 |         36 |        239 |
+| services\tools\implementations                                                        |          2 |        564 |         26 |         36 |        626 |
+| services\workspace                                                                    |          2 |        348 |         28 |         61 |        437 |
+| stores                                                                                |          1 |         18 |          0 |          3 |         21 |
+| types                                                                                 |          1 |        173 |          6 |         16 |        195 |
+| utils                                                                                 |          1 |         67 |          4 |          8 |         79 |
+| workbench                                                                             |          2 |         16 |          0 |          6 |         22 |
++---------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++---------------------------------------------------------------------------------------+----------------+------------+------------+------------+------------+
+| filename                                                                              | language       | code       | comment    | blank      | total      |
++---------------------------------------------------------------------------------------+----------------+------------+------------+------------+------------+
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\AgentControlPanel.tsx | TypeScript JSX |        273 |         36 |         42 |        351 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\ModelSelector.tsx     | TypeScript JSX |         92 |          1 |          8 |        101 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\SystemStatus.tsx      | TypeScript JSX |         90 |          4 |         12 |        106 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\TaskDetailDrawer.tsx  | TypeScript JSX |          0 |          1 |          1 |          2 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\TaskQueue.tsx         | TypeScript JSX |        108 |          3 |         10 |        121 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\agent-control\UserStats.tsx         | TypeScript JSX |         85 |          5 |         11 |        101 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\output\FilePreview.tsx              | TypeScript JSX |         26 |          0 |          7 |         33 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\output\FileTree.tsx                 | TypeScript JSX |        138 |          1 |         17 |        156 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\output\OutputFilesPanel.tsx         | TypeScript JSX |         73 |          9 |          8 |         90 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workbench\index.tsx                 | TypeScript JSX |        310 |         33 |         43 |        386 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workspace\ActionsView.tsx           | TypeScript JSX |        381 |          9 |         21 |        411 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workspace\MemoryView.tsx            | TypeScript JSX |        286 |         14 |         27 |        327 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workspace\PlanningView.tsx          | TypeScript JSX |        657 |         39 |         80 |        776 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\components\workspace\ToolsView.tsx             | TypeScript JSX |        109 |          2 |          8 |        119 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\contexts\service-context.tsx                   | TypeScript JSX |         34 |          2 |          9 |         45 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\contexts\workspace.tsx                         | TypeScript JSX |         52 |          2 |         10 |         64 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\layout.tsx                                     | TypeScript JSX |         41 |          3 |          8 |         52 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\page.tsx                                       | TypeScript JSX |         29 |          0 |          6 |         35 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\readme.md                                      | Markdown       |        463 |          0 |        122 |        585 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\doc.md                                | Markdown       |         16 |          0 |          1 |         17 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\agent.ts                    | TypeScript     |        570 |         48 |         89 |        707 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\cache.ts                    | TypeScript     |         37 |          5 |          9 |         51 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\parser.ts                   | TypeScript     |        161 |          9 |         24 |        194 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\prompts.ts                  | TypeScript     |        155 |          0 |         35 |        190 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\scheduler.ts                | TypeScript     |        186 |         15 |         31 |        232 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\tool-executor.ts            | TypeScript     |         67 |          7 |         10 |         84 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\execution\types.ts                    | TypeScript     |         85 |          2 |          7 |         94 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\memory\index.ts                       | TypeScript     |        455 |         50 |        102 |        607 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\memory\types.ts                       | TypeScript     |         27 |          3 |          5 |         35 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\errors.ts                    | TypeScript     |         18 |          0 |          2 |         20 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\index.ts                     | TypeScript     |        440 |         56 |         91 |        587 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\llm.ts                       | TypeScript     |        211 |         19 |         44 |        274 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\parser.ts                    | TypeScript     |        167 |         12 |         23 |        202 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\prompts.ts                   | TypeScript     |         71 |          0 |         14 |         85 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\reflection.ts                | TypeScript     |        217 |         19 |         38 |        274 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\types.ts                     | TypeScript     |         16 |          0 |          3 |         19 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\planning\validator.ts                 | TypeScript     |        126 |          7 |         23 |        156 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\service-manager.ts                    | TypeScript     |        343 |         31 |         63 |        437 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\storage\indexed-db.ts                 | TypeScript     |        137 |          5 |         28 |        170 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\storage\types.ts                      | TypeScript     |         26 |          6 |          8 |         40 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\manager-types.ts                | TypeScript     |         16 |          4 |          5 |         25 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\manager.ts                      | TypeScript     |        155 |         35 |         40 |        230 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\queue-types.ts                  | TypeScript     |         28 |          5 |          8 |         41 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\queue.ts                        | TypeScript     |        199 |         19 |         31 |        249 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\sequenceDiagram.drawio          | Draw.io        |         13 |          0 |          0 |         13 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tasks\types.ts                        | TypeScript     |         23 |          0 |          4 |         27 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tools\implementations\file.ts         | TypeScript     |        342 |         13 |         21 |        376 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tools\implementations\weather.ts      | TypeScript     |        222 |         13 |         15 |        250 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tools\index.ts                        | TypeScript     |         36 |          0 |         10 |         46 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tools\registry.ts                     | TypeScript     |        102 |          6 |         20 |        128 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\tools\types.ts                        | TypeScript     |         59 |          0 |          6 |         65 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\workspace\manager.ts                  | TypeScript     |        316 |         25 |         54 |        395 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\services\workspace\types.ts                    | TypeScript     |         32 |          3 |          7 |         42 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\stores\concurrency.ts                          | TypeScript     |         18 |          0 |          3 |         21 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\types\index.ts                                 | TypeScript     |        173 |          6 |         16 |        195 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\utils\common.ts                                | TypeScript     |         67 |          4 |          8 |         79 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\workbench\page.tsx                             | TypeScript JSX |          4 |          0 |          2 |          6 |
+| d:\codes\ChatGPT-Next-Web\app\boss-mod\workbench\template.tsx                         | TypeScript JSX |         12 |          0 |          4 |         16 |
+| Total                                                                                 |                |      8,595 |        591 |      1,354 |     10,540 |
++---------------------------------------------------------------------------------------+----------------+------------+------------+------------+------------+
