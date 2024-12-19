@@ -30,7 +30,7 @@ const MessageList = React.memo(
 		width,
 	}: ChatMessageListProps) => {
 		const parentRef = useRef<HTMLDivElement>(null);
-		const { autoScroll, setAutoScroll, scrollToBottom } = useChatScroll();
+		const { autoScroll, scrollToBottom } = useChatScroll();
 		const { storeType } = useChatSetting();
 
 		// 增加对最后一条消息的特殊处理
@@ -66,6 +66,7 @@ const MessageList = React.memo(
 					width,
 					overflow: "auto",
 					position: "relative",
+					overscrollBehavior: "contain",
 				}}
 				onScroll={handleScroll}
 			>
@@ -79,18 +80,9 @@ const MessageList = React.memo(
 
 				<div className={styles["messages-container"]}>
 					{messages.map((message, index) => (
-						<motion.div
-							key={message.id}
-							initial={{ opacity: 0, y: 20 }}
-							animate={{ opacity: 1, y: 0 }}
-							transition={{
-								duration: 0.3,
-								delay: message.streaming ? 0 : index * 0.02,
-								ease: [0.4, 0, 0.2, 1],
-							}}
-						>
-							<MessageItem key={message.id} message={message} i={index} />
-						</motion.div>
+						<div key={message.id}>
+							<MessageItem message={message} i={index} />
+						</div>
 					))}
 				</div>
 			</div>

@@ -1192,6 +1192,21 @@ const items = [
 		),
 		className: "fade-in-element",
 	},
+	{
+		label: "2024-12-19",
+		color: "green",
+		children: (
+			<>
+				发布 V3.2.1 版本, 小光说:
+				<ul>
+					<li>修复对话界面滚动抖动问题</li>
+					<li>优化消息列表渲染性能</li>
+					<li>改善对话窗口滚动体验</li>
+				</ul>
+			</>
+		),
+		className: "fade-in-element",
+	},
 ];
 
 const Log = () => {
