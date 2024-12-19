@@ -347,7 +347,7 @@ export const createChatActions = (
 					await createChatDataAndFetchId(createBotChatData);
 
 				if (id) {
-					botMessage.id = id;
+					// botMessage.id = id;
 					botMessage.chat_id = chat_id.toString();
 					botMessage.isFinished = true;
 					botMessage.isTransfered = false;
@@ -355,6 +355,8 @@ export const createChatActions = (
 					// 使用 setTimeout 使 onNewMessage 不会阻塞 onFinishCallback
 					get().onNewMessage(botMessage);
 				}
+
+				get().onNewMessage(botMessage);
 			};
 			// 发送消息
 			await sendChatMessage(

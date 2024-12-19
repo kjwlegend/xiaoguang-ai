@@ -38,7 +38,7 @@ importers:
         version: 3.9.1(react-hook-form@7.53.1(react@18.3.1))
       '@langchain/community':
         specifier: ^0.3.10
-        version: 0.3.10(@aws-crypto/sha256-js@5.2.0)(@aws-sdk/client-s3@3.679.0)(@aws-sdk/credential-provider-node@3.679.0(@aws-sdk/client-sso-oidc@3.679.0(@aws-sdk/client-sts@3.679.0))(@aws-sdk/client-sts@3.679.0))(@clickhouse/client@1.7.0)(@ibm-cloud/watsonx-ai@1.1.1)(@langchain/core@0.3.15(openai@4.68.4(encoding@0.1.13)(zod@3.23.8)))(@pinecone-database/pinecone@4.0.0)(@smithy/util-utf8@2.3.0)(axios@1.7.7)(cheerio@1.0.0)(d3-dsv@2.0.0)(duck-duck-scrape@2.2.5)(encoding@0.1.13)(epub2@3.0.2(ts-toolbelt@9.6.0))(html-to-text@9.0.5)(ibm-cloud-sdk-core@5.1.0)(ignore@5.3.2)(jsdom@22.1.0(utf-8-validate@5.0.10))(jsonwebtoken@9.0.2)(lodash@4.17.21)(officeparser@4.2.0)(openai@4.68.4(encoding@0.1.13)(zod@3.23.8))(pdf-parse@1.1.1)(srt-parser-2@1.2.3)(ws@8.18.0(utf-8-validate@5.0.10))
+        version: 0.3.10(@aws-crypto/sha256-js@5.2.0)(@aws-sdk/client-s3@3.679.0)(@aws-sdk/credential-provider-node@3.679.0(@aws-sdk/client-sso-oidc@3.679.0(@aws-sdk/client-sts@3.679.0))(@aws-sdk/client-sts@3.679.0))(@clickhouse/client@1.7.0)(@ibm-cloud/watsonx-ai@1.1.1)(@langchain/core@0.3.15(openai@4.68.4(encoding@0.1.13)(zod@3.23.8)))(@pinecone-database/pinecone@4.0.0)(@smithy/util-utf8@2.3.0)(axios@1.7.7)(cheerio@1.0.0)(crypto-js@4.2.0)(d3-dsv@2.0.0)(duck-duck-scrape@2.2.5)(encoding@0.1.13)(epub2@3.0.2(ts-toolbelt@9.6.0))(html-to-text@9.0.5)(ibm-cloud-sdk-core@5.1.0)(ignore@5.3.2)(jsdom@22.1.0(utf-8-validate@5.0.10))(jsonwebtoken@9.0.2)(lodash@4.17.21)(officeparser@4.2.0)(openai@4.68.4(encoding@0.1.13)(zod@3.23.8))(pdf-parse@1.1.1)(srt-parser-2@1.2.3)(ws@8.18.0(utf-8-validate@5.0.10))
       '@langchain/core':
         specifier: ^0.3.15
         version: 0.3.15(openai@4.68.4(encoding@0.1.13)(zod@3.23.8))
@@ -189,6 +189,9 @@ importers:
       crypto-browserify:
         specifier: ^3.12.1
         version: 3.12.1
+      crypto-js:
+        specifier: ^4.2.0
+        version: 4.2.0
       d3:
         specifier: ^7.9.0
         version: 7.9.0
@@ -448,6 +451,9 @@ importers:
       '@testing-library/react':
         specifier: ^16.0.1
         version: 16.0.1(@testing-library/dom@10.4.0)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/crypto-js':
+        specifier: ^4.2.2
+        version: 4.2.2
       '@types/d3':
         specifier: ^7.4.3
         version: 7.4.3
@@ -3673,6 +3679,9 @@ packages:
   '@types/connect@3.4.38':
     resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
 
+  '@types/crypto-js@4.2.2':
+    resolution: {integrity: sha512-sDOLlVbHhXpAUAL0YHDUUwDZf3iN4Bwi4W6a0W0b+QcAezUbRtH4FVb+9J4h+XFPW7l/gQ9F8qC7P+Ec4k8QVQ==}
+
   '@types/d3-array@3.2.1':
     resolution: {integrity: sha512-Y2Jn2idRrLzUfAKV2LyRImR+y4oa2AntrgID95SHJxuMUrkNXmanDSed71sRNZysveJVt1hLLemQZIady0FpEg==}
 
@@ -4770,6 +4779,9 @@ packages:
   crypto-browserify@3.12.1:
     resolution: {integrity: sha512-r4ESw/IlusD17lgQi1O20Fa3qNnsckR126TdUuBgAu7GBYSIPvdNyONd3Zrxh0xCwA4+6w/TDArBPsMvhur+KQ==}
     engines: {node: '>= 0.10'}
+
+  crypto-js@4.2.0:
+    resolution: {integrity: sha512-KALDyEYgpY+Rlob/iriUtjV6d5Eq+Y191A5g4UqLAi8CyGP9N1+FdVbkc1SxKc2r4YAYqG8JzO2KGL+AizD70Q==}
 
   css-box-model@1.2.1:
     resolution: {integrity: sha512-a7Vr4Q/kd/aw96bnJG332W9V9LkJO69JRcaCYDUqjp6/z0w6VcZjgAcTbgFxEPfBgdnAwlh3iwu+hLopa+flJw==}
@@ -11204,7 +11216,7 @@ snapshots:
 
   '@js-sdsl/ordered-map@4.4.2': {}
 
-  '@langchain/community@0.3.10(@aws-crypto/sha256-js@5.2.0)(@aws-sdk/client-s3@3.679.0)(@aws-sdk/credential-provider-node@3.679.0(@aws-sdk/client-sso-oidc@3.679.0(@aws-sdk/client-sts@3.679.0))(@aws-sdk/client-sts@3.679.0))(@clickhouse/client@1.7.0)(@ibm-cloud/watsonx-ai@1.1.1)(@langchain/core@0.3.15(openai@4.68.4(encoding@0.1.13)(zod@3.23.8)))(@pinecone-database/pinecone@4.0.0)(@smithy/util-utf8@2.3.0)(axios@1.7.7)(cheerio@1.0.0)(d3-dsv@2.0.0)(duck-duck-scrape@2.2.5)(encoding@0.1.13)(epub2@3.0.2(ts-toolbelt@9.6.0))(html-to-text@9.0.5)(ibm-cloud-sdk-core@5.1.0)(ignore@5.3.2)(jsdom@22.1.0(utf-8-validate@5.0.10))(jsonwebtoken@9.0.2)(lodash@4.17.21)(officeparser@4.2.0)(openai@4.68.4(encoding@0.1.13)(zod@3.23.8))(pdf-parse@1.1.1)(srt-parser-2@1.2.3)(ws@8.18.0(utf-8-validate@5.0.10))':
+  '@langchain/community@0.3.10(@aws-crypto/sha256-js@5.2.0)(@aws-sdk/client-s3@3.679.0)(@aws-sdk/credential-provider-node@3.679.0(@aws-sdk/client-sso-oidc@3.679.0(@aws-sdk/client-sts@3.679.0))(@aws-sdk/client-sts@3.679.0))(@clickhouse/client@1.7.0)(@ibm-cloud/watsonx-ai@1.1.1)(@langchain/core@0.3.15(openai@4.68.4(encoding@0.1.13)(zod@3.23.8)))(@pinecone-database/pinecone@4.0.0)(@smithy/util-utf8@2.3.0)(axios@1.7.7)(cheerio@1.0.0)(crypto-js@4.2.0)(d3-dsv@2.0.0)(duck-duck-scrape@2.2.5)(encoding@0.1.13)(epub2@3.0.2(ts-toolbelt@9.6.0))(html-to-text@9.0.5)(ibm-cloud-sdk-core@5.1.0)(ignore@5.3.2)(jsdom@22.1.0(utf-8-validate@5.0.10))(jsonwebtoken@9.0.2)(lodash@4.17.21)(officeparser@4.2.0)(openai@4.68.4(encoding@0.1.13)(zod@3.23.8))(pdf-parse@1.1.1)(srt-parser-2@1.2.3)(ws@8.18.0(utf-8-validate@5.0.10))':
     dependencies:
       '@ibm-cloud/watsonx-ai': 1.1.1
       '@langchain/core': 0.3.15(openai@4.68.4(encoding@0.1.13)(zod@3.23.8))
@@ -11227,6 +11239,7 @@ snapshots:
       '@pinecone-database/pinecone': 4.0.0
       '@smithy/util-utf8': 2.3.0
       cheerio: 1.0.0
+      crypto-js: 4.2.0
       d3-dsv: 2.0.0
       duck-duck-scrape: 2.2.5
       epub2: 3.0.2(ts-toolbelt@9.6.0)
@@ -13029,6 +13042,8 @@ snapshots:
     dependencies:
       '@types/node': 20.17.2
 
+  '@types/crypto-js@4.2.2': {}
+
   '@types/d3-array@3.2.1': {}
 
   '@types/d3-axis@3.0.6':
@@ -14442,6 +14457,8 @@ snapshots:
       public-encrypt: 4.0.3
       randombytes: 2.1.0
       randomfill: 1.0.4
+
+  crypto-js@4.2.0: {}
 
   css-box-model@1.2.1:
     dependencies:
