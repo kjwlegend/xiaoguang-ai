@@ -3,16 +3,12 @@ import {
 	type StorageService,
 	type StorageOptions,
 	StorageEventMap,
+	StoredFile,
+	FileType,
 } from "./types";
 import { EventEmitter } from "events";
 const DB_NAME = "boss-mod-storage";
-const DB_VERSION = 1;
-
-interface StoredFile {
-	path: string;
-	content: string | Blob;
-	lastModified: number;
-}
+const DB_VERSION = 3;
 
 export class IndexedDBStorage extends EventEmitter implements StorageService {
 	private db: Promise<IDBPDatabase>;
@@ -29,10 +25,21 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 	}
 	public async initDB() {
 		return openDB(DB_NAME, DB_VERSION, {
-			upgrade(db: IDBPDatabase) {
+			upgrade(db, oldVersion, newVersion) {
+				// 删除旧的 documents store
+				if (db.objectStoreNames.contains("documents")) {
+					db.deleteObjectStore("documents");
+				}
+				if (db.objectStoreNames.contains("document_versions")) {
+					db.deleteObjectStore("document_versions");
+				}
+
 				// 文件存储
 				if (!db.objectStoreNames.contains("files")) {
-					db.createObjectStore("files", { keyPath: "path" });
+					const fileStore = db.createObjectStore("files", { keyPath: "path" });
+					fileStore.createIndex("type", "metadata.type");
+					fileStore.createIndex("updated", "metadata.updated");
+					fileStore.createIndex("id", "id", { unique: true });
 				}
 
 				// 状态存储
@@ -43,19 +50,33 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 		});
 	}
 
-	async saveFile(path: string, content: string | Blob): Promise<void> {
+	async saveFile(
+		path: string,
+		content: string | Blob | StoredFile,
+	): Promise<void> {
 		const db = await this.db;
 		const tx = db.transaction("files", "readwrite");
 		const store = tx.objectStore("files");
 
-		await store.put({
-			path,
-			content,
-			lastModified: Date.now(),
-		});
+		if (content instanceof Blob || typeof content === "string") {
+			// 处理普通文件内容
+			await store.put({
+				path,
+				content,
+				lastModified: Date.now(),
+			});
+		} else {
+			// 处理 OutputDocument
+			await store.put({
+				...content,
+				path,
+				lastModified: Date.now(),
+			});
+		}
+		await tx.done;
 	}
 
-	async readFile(path: string): Promise<string | Blob> {
+	async readFile(path: string): Promise<StoredFile> {
 		const db = await this.db;
 		const tx = db.transaction("files", "readonly");
 		const store = tx.objectStore("files");
@@ -63,7 +84,7 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 		const file = await store.get(path);
 		if (!file) throw new Error(`File not found: ${path}`);
 
-		return file.content;
+		return file;
 	}
 
 	async deleteFile(path: string): Promise<void> {
@@ -72,17 +93,31 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 		const store = tx.objectStore("files");
 
 		await store.delete(path);
+		await tx.done;
 	}
 
-	async listFiles(prefix?: string): Promise<string[]> {
+	async listFiles(options?: {
+		prefix?: string;
+		type?: FileType;
+	}): Promise<StoredFile[]> {
 		const db = await this.db;
 		const tx = db.transaction("files", "readonly");
 		const store = tx.objectStore("files");
 
-		const files = await store.getAll();
-		return files
-			.map((f: StoredFile) => f.path)
-			.filter((path: string) => !prefix || path.startsWith(prefix));
+		let files: StoredFile[];
+
+		if (options?.type) {
+			const index = store.index("type");
+			files = await index.getAll(options.type);
+		} else {
+			files = await store.getAll();
+		}
+
+		if (options?.prefix) {
+			return files.filter((f) => f.path.startsWith(options.prefix!));
+		}
+
+		return files;
 	}
 
 	async setState(key: string, value: any): Promise<void> {

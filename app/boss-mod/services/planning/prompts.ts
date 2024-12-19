@@ -22,6 +22,12 @@ ${params.constraints ? `约束条件：\n${params.constraints.join("\n")}\n` : "
 2. 依赖关系：分析任务之间的依赖关系
 3. 任务优先级：为每个任务设置合理的优先级
 
+rules for taskSummary:
+1. 任务总结应该简洁明了，不超过10个单词
+2. 不使用特殊符号
+3. 不使用中文标点符号
+4. 他将用作文件名，所以不要使用空格, 尽可能精简
+
 输出格式：
 {
   "taskGroups": [
@@ -39,7 +45,8 @@ ${params.constraints ? `约束条件：\n${params.constraints.join("\n")}\n` : "
         }
       ]
     }
-  ]
+  ],
+  "taskSummary": "string | no more than 10 words summary of the task goal"
 }
 
 ${params.examples ? `参考示例：\n${params.examples.join("\n")}\n` : ""}

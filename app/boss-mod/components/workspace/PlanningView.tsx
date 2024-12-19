@@ -29,6 +29,7 @@ interface ThinkingSession {
 	goal: string;
 	status: "thinking" | "paused" | "completed";
 	thoughts: ThoughtNode[];
+	taskSummary: string;
 }
 
 export function PlanningView() {
@@ -56,6 +57,7 @@ export function PlanningView() {
 				goal: state.goal,
 				status: "completed" as const,
 				thoughts: state.thoughts,
+				taskSummary: state.taskSummary,
 			};
 			setSession(restoredSession);
 			setLastGoal(restoredSession.goal);
@@ -141,6 +143,7 @@ export function PlanningView() {
 				goal: currentPrompt,
 				status: "thinking" as const,
 				thoughts: [],
+				taskSummary: "",
 			};
 			setSession(newSession);
 
@@ -149,6 +152,8 @@ export function PlanningView() {
 				model: "gpt-4o",
 			});
 
+			const taskSummary = plan.taskSummary;
+
 			const thoughts = convertPlanToThoughts(plan);
 
 			const updatedSession: ThinkingSession = {
@@ -156,6 +161,7 @@ export function PlanningView() {
 				thoughts,
 				status: "completed" as const,
 				goal: currentPrompt,
+				taskSummary,
 			};
 
 			setSession(updatedSession);
@@ -166,10 +172,10 @@ export function PlanningView() {
 				goal: currentPrompt,
 			});
 
-			const planDoc = generatePlanningDoc({
-				...updatedSession,
-			});
-			await saveFile(`plans/${updatedSession.id}.md`, planDoc);
+			// const planDoc = generatePlanningDoc({
+			// 	...updatedSession,
+			// });
+			// await saveFile(`${taskSummary}/${updatedSession.id}-plan.md`, planDoc);
 
 			setCurrentPrompt("");
 		} catch (error) {
@@ -535,6 +541,7 @@ ${session.thoughts
 				})),
 			})),
 			metadata: {},
+			taskSummary: "",
 		};
 
 		console.log("[PlanningView] Converted plan:", plan);

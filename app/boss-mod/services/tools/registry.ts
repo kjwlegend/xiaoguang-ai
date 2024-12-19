@@ -7,7 +7,7 @@ import {
 	type ToolCategory,
 } from "./types";
 import { weatherTools } from "./implementations/weather";
-
+import { fileWriteTool, fileListTool, fileTools } from "./implementations/file";
 export class ToolRegistryImpl extends EventEmitter implements ToolRegistry {
 	private tools = new Map<string, Tool>();
 	private executionHistory = new Map<
@@ -125,3 +125,4 @@ export const toolRegistry = new ToolRegistryImpl();
 
 // 在适当的位置注册工具
 weatherTools.forEach((tool) => toolRegistry.register(tool));
+fileTools.forEach((tool) => toolRegistry.register(tool));

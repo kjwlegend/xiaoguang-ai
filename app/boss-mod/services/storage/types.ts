@@ -1,7 +1,6 @@
 // First, define the event types
 type StorageEvent = "error" | "change" | "ready";
 
-// Then define the event map
 export interface StorageEventMap {
 	error: Error;
 	change: void;
@@ -13,12 +12,45 @@ export interface StorageOptions {
 	expireIn?: number; // 过期时间(ms)
 }
 
+export type FileType = "markdown" | "api" | "technical" | "report";
+
+export interface FileMetadata {
+	title: string;
+	type: FileType;
+	tags: string[];
+	created: number;
+	updated: number;
+	version: string;
+	author?: string;
+	status: "draft" | "published";
+}
+
+export interface StoredFile {
+	id: string;
+	path: string;
+	content: string;
+	metadata: FileMetadata;
+	sections?: FileSection[];
+	lastModified: number;
+}
+
+export interface FileSection {
+	id: string;
+	title: string;
+	content: string;
+	order: number;
+	parentId?: string;
+}
+
 export interface StorageService {
 	// 文件存储
-	saveFile(path: string, content: string | Blob): Promise<void>;
-	readFile(path: string): Promise<string | Blob>;
+	saveFile(path: string, content: string | Blob | StoredFile): Promise<void>;
+	readFile(path: string): Promise<StoredFile>;
 	deleteFile(path: string): Promise<void>;
-	listFiles(prefix?: string): Promise<string[]>;
+	listFiles(options?: {
+		prefix?: string;
+		type?: FileType;
+	}): Promise<StoredFile[]>;
 
 	// 状态存储
 	setState(key: string, value: any, options?: StorageOptions): Promise<void>;
@@ -30,10 +62,4 @@ export interface StorageService {
 
 	// 清理
 	clear(namespace?: string): Promise<void>;
-}
-
-export interface StorageMetadata {
-	size: number;
-	lastModified: number;
-	type: string;
 }

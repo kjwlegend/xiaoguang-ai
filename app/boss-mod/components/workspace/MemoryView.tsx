@@ -276,7 +276,7 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-2">
 									<Badge
-										variant={reflection.success ? "success" : "destructive"}
+										variant={reflection.success ? "default" : "destructive"}
 									>
 										{reflection.success ? "成功" : "失败"}
 									</Badge>
@@ -285,7 +285,7 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 									</span>
 								</div>
 								{reflection.needsReplanning && (
-									<Badge variant="warning">需要重新规划</Badge>
+									<Badge variant="secondary">需要重新规划</Badge>
 								)}
 							</div>
 
@@ -521,6 +521,7 @@ function getTypeStyle(type: MemoryType) {
 		concept: "bg-purple-100 text-purple-800",
 		reflection: "bg-yellow-100 text-yellow-800",
 		validation: "bg-gray-100 text-gray-800",
+		search: "bg-gray-100 text-gray-800",
 	};
 	return styles[type];
 }
@@ -533,6 +534,7 @@ function getTypeLabel(type: MemoryType) {
 		concept: "概念",
 		reflection: "反思",
 		validation: "验证",
+		search: "搜索",
 	};
 	return labels[type];
 }

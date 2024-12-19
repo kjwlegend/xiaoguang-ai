@@ -5,7 +5,8 @@ import type { BaseTask, TaskMemory } from "../../types";
 import { serviceManager } from "../service-manager";
 import type { ActionNode, ActionStep } from "../../types";
 import { type WorkspaceEvents } from "./types";
-const WORKSPACE_NAMESPACE = "workspace";
+import { nanoid } from "nanoid";
+import { StoredFile, FileType } from "../storage/types";
 const STATE_KEY = "current-state";
 
 export class WorkspaceManagerImpl
@@ -15,6 +16,7 @@ export class WorkspaceManagerImpl
 	private state: WorkspaceState = {
 		goal: "",
 		status: "thinking",
+		taskSummary: "",
 		thoughts: [],
 		memories: [],
 		actions: [],
@@ -122,6 +124,18 @@ export class WorkspaceManagerImpl
 			"[WorkspaceManager] Event listeners:",
 			memoryService.eventNames(),
 		);
+
+		// 监听 OutputService 的文件生成事件
+		serviceManager.outputService.on("file:generated", async (data) => {
+			console.log("[WorkspaceManager] File generated:", data);
+			await this.refreshFiles();
+		});
+
+		// 监听文件更新事件
+		serviceManager.outputService.on("file:updated", async (data) => {
+			console.log("[WorkspaceManager] File updated:", data);
+			await this.refreshFiles();
+		});
 	}
 
 	private async addOrUpdateAction(action: ActionNode) {
@@ -156,7 +170,7 @@ export class WorkspaceManagerImpl
 			const stepIndex = action.steps.findIndex((s) => s.id === stepId);
 
 			if (stepIndex >= 0) {
-				// 更新已存在的步骤
+				// 更���已存在的步骤
 				action.steps[stepIndex] = {
 					...action.steps[stepIndex],
 					...updates,
@@ -230,15 +244,32 @@ export class WorkspaceManagerImpl
 
 	async saveFile(path: string, content: string): Promise<void> {
 		await storage.transaction(async () => {
+			// 创建 StoredFile 对象
+			const file: StoredFile = {
+				id: nanoid(),
+				path: `${path}`,
+				content,
+				metadata: {
+					title: path.split("/").pop() || "Untitled",
+					type: this.getFileType(path),
+					tags: [],
+					created: Date.now(),
+					updated: Date.now(),
+					version: "1.0.0",
+					status: "draft",
+				},
+				lastModified: Date.now(),
+			};
+
 			// 保存文件内容
-			await storage.saveFile(`${WORKSPACE_NAMESPACE}/${path}`, content);
+			await storage.saveFile(file.path, file);
 
 			// 更新文件列表
 			const fileInfo = {
 				path,
-				type: this.getFileType(path),
+				type: file.metadata.type,
 				size: new Blob([content]).size,
-				lastModified: Date.now(),
+				lastModified: file.lastModified,
 			};
 
 			const existingFileIndex = this.state.files.findIndex(
@@ -256,12 +287,12 @@ export class WorkspaceManagerImpl
 			await this.updateState({ files: newFiles });
 
 			// 触发事件
-			this.emit("file:saved", path);
+			this.emit("file:updated", file);
 		});
 	}
 
 	async readFile(path: string): Promise<string> {
-		const content = await storage.readFile(`${WORKSPACE_NAMESPACE}/${path}`);
+		const content = await storage.readFile(`${path}`);
 		if (typeof content !== "string") {
 			throw new Error(`File ${path} is not a text file`);
 		}
@@ -278,11 +309,8 @@ export class WorkspaceManagerImpl
 		try {
 			await storage.transaction(async () => {
 				// 1. 清理所有工作区数据
-				console.log(
-					"[WorkspaceManager] Clearing storage namespace:",
-					WORKSPACE_NAMESPACE,
-				);
-				await storage.clear(WORKSPACE_NAMESPACE);
+
+				await storage.clear();
 
 				// 2. 重置内存中的状态
 				console.log("[WorkspaceManager] Resetting in-memory state");
@@ -293,13 +321,14 @@ export class WorkspaceManagerImpl
 					memories: [],
 					actions: [],
 					files: [],
+					taskSummary: "",
 				};
 
 				// 3. 清理文件系统
 				console.log("[WorkspaceManager] Clearing workspace files");
-				const files = await storage.listFiles(`${WORKSPACE_NAMESPACE}/`);
+				const files = await storage.listFiles();
 				for (const file of files) {
-					await storage.deleteFile(file);
+					await storage.deleteFile(file.path);
 				}
 
 				// 4. 触发事件
@@ -318,18 +347,22 @@ export class WorkspaceManagerImpl
 	}
 
 	// 工具方法
-	private getFileType(path: string): string {
-		const extension = path.split(".").pop()?.toLowerCase() || "";
-		const typeMap: Record<string, string> = {
-			md: "markdown",
-			json: "json",
-			ts: "typescript",
-			tsx: "typescript",
-			js: "javascript",
-			jsx: "javascript",
-			txt: "text",
-		};
-		return typeMap[extension] || "unknown";
+	private getFileType(path: string): FileType {
+		const ext = path.split(".").pop()?.toLowerCase();
+
+		switch (ext) {
+			case "md":
+				return "markdown";
+			case "api":
+			case "yaml":
+			case "json":
+				return "api";
+			case "tech":
+			case "arch":
+				return "technical";
+			default:
+				return "report";
+		}
 	}
 
 	// 类型安全的事件监听器
@@ -387,6 +420,39 @@ export class WorkspaceManagerImpl
 
 	async getMemories(): Promise<TaskMemory[]> {
 		return this.state.memories;
+	}
+
+	// 添加文件相关的方法
+	async listWorkspaceFiles(): Promise<StoredFile[]> {
+		try {
+			const files = await storage.listFiles();
+			return files;
+		} catch (error) {
+			console.error("[WorkspaceManager] Error listing files:", error);
+			throw error;
+		}
+	}
+
+	// 刷新文件列表
+	async refreshFiles() {
+		try {
+			const files = await this.listWorkspaceFiles();
+			// 更新工作区状态
+			await this.updateState({
+				files: files.map((file) => ({
+					path: file.path.replace(``, ""),
+					type: file.metadata.type,
+					size: new Blob([file.content]).size,
+					lastModified: file.lastModified,
+				})),
+			});
+
+			// 触发文件列表更新事件
+			this.emit("file:updated", files);
+		} catch (error) {
+			console.error("[WorkspaceManager] Error refreshing files:", error);
+			this.emit("error", error);
+		}
 	}
 }
 

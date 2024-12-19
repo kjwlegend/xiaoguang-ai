@@ -16,6 +16,7 @@ interface RawPlanningResponse {
 			dependencies: string[];
 		}>;
 	}>;
+	taskSummary: string;
 }
 
 export class ParsingError extends Error {
@@ -45,6 +46,9 @@ export function parseResponse(response: string): PlanningResult {
 				"Invalid response structure: missing taskGroups array",
 			);
 		}
+
+		// 如果 taskSummary 存在空格，则替换为下划线
+		parsed.taskSummary = parsed.taskSummary.replace(/\s+/g, "_");
 
 		// 验证任务组结构
 		parsed.taskGroups.forEach((group, index) => {
@@ -90,6 +94,7 @@ export function parseResponse(response: string): PlanningResult {
 				dependencies: extractDependencies(parsed.taskGroups),
 				priority: 3 as TaskPriority,
 			},
+			taskSummary: parsed.taskSummary || "",
 		};
 	} catch (error) {
 		console.error("[Parser] Parsing failed:", error);

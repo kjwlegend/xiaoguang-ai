@@ -17,6 +17,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 	const [state, setState] = useState<WorkspaceState>({
 		goal: "",
 		status: "thinking",
+		taskSummary: "",
 		thoughts: [],
 		memories: [],
 		actions: [],

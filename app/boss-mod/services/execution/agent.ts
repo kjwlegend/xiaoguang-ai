@@ -26,6 +26,7 @@ import { ToolResultCache } from "./cache";
 import { TaskManager } from "../tasks/manager";
 import { workspaceManager } from "../workspace/manager";
 import { TaskAnalysisHistory } from "./types";
+import { OutputService } from "../output/types";
 
 export class ExecutionAgent extends EventEmitter {
 	private context: ExecutionContext | null = null;
@@ -36,6 +37,7 @@ export class ExecutionAgent extends EventEmitter {
 		private memoryService: MemoryService,
 		private llmService: LLMService,
 		private taskManager: TaskManager,
+		private outputService: OutputService,
 	) {
 		super();
 		this.toolExecutor = toolExecutor;
@@ -264,6 +266,21 @@ export class ExecutionAgent extends EventEmitter {
 			console.log("Final result:", result);
 
 			this.emit("complete", { result });
+
+			// AI 可能会使用 file tools 写文件
+			// 这是 AI 的自主行为
+
+			const filePath = `${this.context?.taskSummary}/${task.id}-output.md`;
+			// 执行完成后，生成文档
+			await this.outputService.generateFile(result, {
+				type: "markdown",
+				filePath,
+				metadata: {
+					title: `Task ${task.id} Output`,
+					tags: ["execution-output"],
+				},
+			});
+
 			return result;
 		} catch (error) {
 			console.error("\n=== Execution Failed ===");
@@ -327,6 +344,7 @@ export class ExecutionAgent extends EventEmitter {
 		const context: ExecutionContext = {
 			task,
 			goal: state.goal,
+			taskSummary: state.taskSummary,
 			memory,
 			tools: {}, // 初始化为空对象
 			state: {
@@ -581,6 +599,22 @@ export class ExecutionAgent extends EventEmitter {
 				// 执行工具
 				const result = await tool.execute(args);
 
+				// 如果是文件操作决策
+				if (result.type === "file_operation") {
+					const filePath = `${context.taskSummary}/${result.path}`;
+					// 交给 OutputService 处理
+					await this.outputService.handleFileOperation({
+						operation: result.operation,
+						path: filePath,
+						content: result.content,
+						metadata: {
+							taskId: context.task.id,
+							stepId: step.id,
+							timestamp: result.timestamp,
+						},
+					});
+				}
+
 				// 缓存结果
 				const expiresIn = this.getToolCacheExpiration(name);
 				this.toolCache.set(name, args, result, expiresIn);
@@ -674,7 +708,7 @@ export class ExecutionAgent extends EventEmitter {
 		step: ActionStep,
 		context: ExecutionContext,
 	): Promise<{ isValid: boolean; reason?: string }> {
-		// ��本验证
+		// 本验证
 		if (!result) {
 			return { isValid: false, reason: "Empty result" };
 		}

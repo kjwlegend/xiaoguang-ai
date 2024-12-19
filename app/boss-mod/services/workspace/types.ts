@@ -1,9 +1,11 @@
 import { type TaskMemory, type ActionNode } from "../../types";
 
 import { ThoughtNode } from "@/app/boss-mod/types";
+import { StoredFile } from "../storage/types";
 
 export interface WorkspaceState {
 	goal: string;
+	taskSummary: string;
 	status: "thinking" | "executing" | "completed" | "failed";
 	thoughts: ThoughtNode[];
 	memories: TaskMemory[];
@@ -25,9 +27,21 @@ export interface WorkspaceManager {
 	saveFile(path: string, content: string): Promise<void>;
 	readFile(path: string): Promise<string>;
 	listFiles(): Promise<string[]>;
+	listWorkspaceFiles(): Promise<StoredFile[]>;
+	refreshFiles(): Promise<void>;
 
 	// 清理
 	clear(): Promise<void>;
+
+	on<E extends keyof WorkspaceEvents>(
+		event: E,
+		listener: (data: WorkspaceEvents[E]) => void,
+	): this;
+
+	off<E extends keyof WorkspaceEvents>(
+		event: E,
+		listener: (data: WorkspaceEvents[E]) => void,
+	): this;
 }
 
 export interface WorkspaceEvents {
@@ -38,4 +52,6 @@ export interface WorkspaceEvents {
 	"memory:updated": (memory: TaskMemory) => void;
 	"memory:cleared": void;
 	cleared: void;
+	"file:updated": StoredFile[];
+	error: Error;
 }

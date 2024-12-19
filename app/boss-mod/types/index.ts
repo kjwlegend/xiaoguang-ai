@@ -46,6 +46,7 @@ export interface ThoughtNode extends BaseTask {
 	content: string;
 	timestamp: string;
 	children?: ThoughtNode[];
+	taskSummary?: string;
 }
 
 // Planning 相关类型
@@ -60,6 +61,7 @@ export interface PlanningResult {
 		title: string;
 		tasks: PlanningTask[];
 	}>;
+	taskSummary: string;
 	metadata: MetaData;
 }
 

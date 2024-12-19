@@ -10,6 +10,8 @@ import type { LLMService } from "@/app/services/llm/types";
 import { PlanningResult } from "../types";
 import { WorkspaceManagerImpl, workspaceManager } from "./workspace/manager";
 import { WorkspaceManager } from "./workspace/types";
+import { OutputServiceImpl } from "./output/service";
+import { OutputService } from "./output/types";
 
 // 定义服务管理器的事件类型
 interface ServiceManagerEvents {
@@ -45,6 +47,7 @@ export class ServiceManager extends EventEmitter {
 	public readonly executionAgent: ExecutionAgent;
 	public readonly taskQueue: TaskQueueService;
 	public readonly planningService: PlanningService;
+	public readonly outputService: OutputService;
 
 	private isInitialized = false;
 	private serviceStatus: Record<string, boolean> = {};
@@ -57,12 +60,14 @@ export class ServiceManager extends EventEmitter {
 		this.llmService = new ClientLLMService();
 		this.memoryService = new MemoryServiceImpl();
 		this.taskManager = new TaskManager();
+		this.outputService = new OutputServiceImpl();
 
 		// 传入所有依赖的服务
 		this.executionAgent = new ExecutionAgent(
 			this.memoryService,
 			this.llmService,
 			this.taskManager,
+			this.outputService,
 		);
 
 		this.taskQueue = new TaskQueueService(

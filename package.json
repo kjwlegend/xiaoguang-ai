@@ -97,7 +97,7 @@
     "encoding": "^0.1.13",
     "epub2": "^3.0.2",
     "framer-motion": "^11.0.14",
-    "fs": "^0.0.1-security",
+    "fs": "0.0.1-security",
     "fuse.js": "^7.0.0",
     "heic2any": "^0.0.4",
     "html-entities": "^2.4.0",
