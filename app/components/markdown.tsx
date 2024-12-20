@@ -234,7 +234,11 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 				components={{
 					pre: PreCode as any,
 					p: (pProps) => <p {...pProps} dir="auto" />,
-					code: ({ node, inline, className, children, ...props }) => {
+					code: ({
+						className,
+						children,
+						...props
+					}: React.ComponentPropsWithoutRef<"code">) => {
 						const match = /language-(\w+)/.exec(className || "");
 						const lang = match && match[1];
 
