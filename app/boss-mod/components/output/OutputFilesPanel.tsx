@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FileTree } from "./FileTree";
+import { FileNode, FileTree } from "./FileTree";
 import { FilePreview } from "./FilePreview";
 import {
 	Dialog,

@@ -25,7 +25,7 @@ export function FilePreview({ selectedFile }: FilePreviewProps) {
 			try {
 				setLoading(true);
 				setError(null);
-				const loadedFile = await storage.readFile(selectedFile.path);
+				const loadedFile = await storage.readFile(selectedFile?.path ?? "");
 				setFile(loadedFile);
 			} catch (err) {
 				setError(err instanceof Error ? err.message : "Failed to load file");
@@ -70,7 +70,7 @@ export function FilePreview({ selectedFile }: FilePreviewProps) {
 	}
 
 	return (
-		<ScrollArea className="h-full">
+		<ScrollArea className="h-[calc(100vh-100px)]">
 			<div className="p-4">
 				<div className="mb-4">
 					<h2 className="text-lg font-semibold">{file.metadata.title}</h2>

@@ -6,6 +6,7 @@ import { Task } from "../tasks/types";
 export interface ExecutionContext {
 	goal: string;
 	task: ExecutionTask;
+	projectId: string;
 	taskSummary: string;
 	taskGroup?: {
 		id: string;

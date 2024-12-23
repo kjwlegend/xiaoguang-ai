@@ -48,7 +48,7 @@ export function parseResponse(response: string): PlanningResult {
 		}
 
 		// 如果 taskSummary 存在空格，则替换为下划线
-		parsed.taskSummary = parsed.taskSummary.replace(/\s+/g, "_");
+		parsed.taskSummary = parsed.taskSummary.replace(/\s+/g, "-");
 
 		// 验证任务组结构
 		parsed.taskGroups.forEach((group, index) => {
@@ -84,7 +84,6 @@ export function parseResponse(response: string): PlanningResult {
 					title: task.title,
 					description: task.description || task.title,
 					status: "pending" as const,
-					priority: task.priority || (1 as TaskPriority),
 					dependencies: task.dependencies || [],
 					type: "task",
 				})),
@@ -92,7 +91,6 @@ export function parseResponse(response: string): PlanningResult {
 			metadata: {
 				complexity: 0,
 				dependencies: extractDependencies(parsed.taskGroups),
-				priority: 3 as TaskPriority,
 			},
 			taskSummary: parsed.taskSummary || "",
 		};

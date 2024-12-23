@@ -1,5 +1,6 @@
 import { FileMetadata, StoredFile, FileType } from "../storage/types";
 import { ExecutionResult } from "../execution/types";
+import { PlanningResult } from "../../types";
 
 export interface OutputTemplate {
 	id: string;
@@ -15,8 +16,13 @@ export interface OutputTemplate {
 export interface OutputOptions {
 	template?: string;
 	type: FileType;
-	metadata?: Partial<FileMetadata>;
+	metadata?: {
+		title?: string;
+		tags?: string[];
+		contentType?: string;
+	};
 	filePath?: string;
+	projectId: string;
 }
 
 export interface FileOperation {
@@ -31,6 +37,15 @@ export interface FileOperation {
 }
 
 export interface OutputService {
+	on<E extends keyof OutputEvents>(
+		event: E,
+		listener: (data: OutputEvents[E]) => void,
+	): this;
+	emit<E extends keyof OutputEvents>(
+		event: E,
+		...args: Parameters<OutputEvents[E]>
+	): boolean;
+
 	// 从执行结果生成文档
 	generateFile(
 		result: ExecutionResult,
@@ -51,14 +66,17 @@ export interface OutputService {
 	// 处理文件操作决策
 	handleFileOperation(operation: FileOperation): Promise<void>;
 
-	on<E extends keyof OutputEvents>(
-		event: E,
-		listener: (data: OutputEvents[E]) => void,
-	): this;
-	emit<E extends keyof OutputEvents>(
-		event: E,
-		...args: Parameters<OutputEvents[E]>
-	): boolean;
+	ensureProjectStructure(projectId: string): Promise<void>;
+	savePlan(projectId: string, plan: PlanningResult): Promise<StoredFile>;
+	saveExecutionStep(
+		projectId: string,
+		stepNumber: number,
+		result: ExecutionResult,
+	): Promise<StoredFile>;
+	saveFinalOutput(
+		projectId: string,
+		result: ExecutionResult,
+	): Promise<[StoredFile, StoredFile]>;
 }
 
 export interface FileFormatter {
@@ -74,4 +92,28 @@ export interface FileExporter {
 export interface OutputEvents {
 	"file:generated": (file: StoredFile) => void;
 	"file:updated": (file: StoredFile) => void;
+	"project:initialized": (data: {
+		projectId: string;
+		structure: ProjectStructure;
+	}) => void;
+	"project:cleaned": (data: { projectId: string }) => void;
+	"plan:saved": (file: StoredFile) => void;
+	"step:saved": (file: StoredFile) => void;
+	"output:completed": (data: {
+		finalResult: StoredFile;
+		reflection: StoredFile;
+	}) => void;
+}
+
+export interface ProjectStructure {
+	projectDir: string;
+	stepsDir: string;
+	outputDir: string;
+}
+
+export interface OutputPaths {
+	planPath: string;
+	currentStepPath: string;
+	finalResultPath: string;
+	reflectionPath: string;
 }

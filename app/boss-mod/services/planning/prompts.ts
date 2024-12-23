@@ -4,6 +4,8 @@ interface PromptParams {
 	constraints?: string[];
 	examples?: string[];
 }
+import { PlanningContext } from "./index";
+
 import { type PlanningResult } from "@/app/boss-mod/types";
 
 export function generatePrompt(params: PromptParams): string {
@@ -18,29 +20,57 @@ ${params.context ? `上下文：\n${params.context}\n` : ""}
 ${params.constraints ? `约束条件：\n${params.constraints.join("\n")}\n` : ""}
 
 请提供：
-1. 任务分解：将目标分解为具体的任务组和子任务
+1. 任务分解：将目标分解为具体的任务
 2. 依赖关系：分析任务之间的依赖关系
 3. 任务优先级：为每个任务设置合理的优先级
+
+注意事项：
+1. 对于简单任务（预计完成时间少于1天），使用单个任务组
+2. 只有当任务具有明显不同的技术领域或执行阶段时，才考虑拆分多个任务组
+3. 优先保持简单的任务结构
+
+
+rules for taskId:
+1. 任务ID必须是一个字符串，并且是唯一的
+2. 任务ID必须从01开始，依次递增
+
+
+rules for groupId:
+1. 任务组ID必须是一个字符串，并且是唯一的
+2. 任务组ID必须从01开始，依次递增
 
 rules for taskSummary:
 1. 任务总结应该简洁明了，不超过10个单词
 2. 不使用特殊符号
-3. 不使用中文标点符号
-4. 他将用作文件名，所以不要使用空格, 尽可能精简
+3. 他将用作文件名，所以不要使用空格, 尽可能精简
+
+
 
 输出格式：
 {
   "taskGroups": [
     {
-      "id": "string",
+      "id": "<groupId>",
       "title": "string",
       "description": "string",
       "tasks": [
         {
-          "id": "string",
+          "id": "<taskId>",
           "title": "string",
           "description": "string",
-          "priority": number,
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "id": "<groupId>",
+      "title": "string",
+      "description": "string",
+      "tasks": [
+        {
+          "id": "<taskId>",
+          "title": "string",
+          "description": "string",
           "dependencies": []
         }
       ]
@@ -48,6 +78,7 @@ rules for taskSummary:
   ],
   "taskSummary": "string | no more than 10 words summary of the task goal"
 }
+
 
 ${params.examples ? `参考示例：\n${params.examples.join("\n")}\n` : ""}
 `;

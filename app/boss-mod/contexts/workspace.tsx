@@ -18,6 +18,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 		goal: "",
 		status: "thinking",
 		taskSummary: "",
+		projectId: "",
 		thoughts: [],
 		memories: [],
 		actions: [],

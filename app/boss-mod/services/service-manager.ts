@@ -271,11 +271,6 @@ export class ServiceManager extends EventEmitter {
 
 	private async initializeTaskManager(): Promise<void> {
 		try {
-			// 从存储恢复任务状态
-			const savedTasks = await this.storage.getState("tasks");
-			if (savedTasks) {
-				this.taskManager.restoreTasks?.(savedTasks as Task[]);
-			}
 			this.updateServiceStatus("taskManager", true);
 		} catch (error) {
 			this.handleServiceError("taskManager", error as Error);

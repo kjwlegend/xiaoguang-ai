@@ -103,27 +103,14 @@ export class ExecutionAgent extends EventEmitter {
 	}
 
 	async execute(task: Task): Promise<ExecutionResult> {
-		console.log("=== Execution Started ===");
-		console.log("Task:", task);
-
-		// 1. 初始化执行上下文
-		console.log("\n1. Initializing Context...");
 		try {
+			// 1. 初始化执行上下文
 			this.context = await this.initializeContext(task);
-			console.log("Context initialized:", this.context);
-		} catch (error) {
-			throw new Error(`Context initialization failed: ${error}`);
-		}
 
-		try {
-			// 2. 获取所有可用工具
+			// 2. 初始化输出结构
+			// 3. 获取工具和分析
 			const availableTools = await this.toolExecutor.getAvailableTools();
-
-			console.log("Available tools:", availableTools);
-			// 3. 使用 LLM 进行分析，并为每个步骤分配工具
-			console.log("\n2. Starting LLM Analysis...");
 			const analysis = await this.analyzeWithLLM(task, availableTools);
-			console.log("Analysis result:", analysis);
 
 			const taskAnalysisHistory: TaskAnalysisHistory = {
 				goal: this.context.goal,
@@ -145,7 +132,6 @@ export class ExecutionAgent extends EventEmitter {
 			}
 
 			// 3. 执行阶段
-			console.log("\n3. Starting Execution Phase...");
 			for (const step of analysis.plan) {
 				console.log(`\nExecuting step: ${step.id}`);
 
@@ -173,14 +159,13 @@ export class ExecutionAgent extends EventEmitter {
 						throw new Error(`Step ${step.content} failed`);
 					}
 					console.log("Step execution result:", result);
+					await this.handleStepOutput(task, step, result);
 
 					// 存储结果
 					this.context.state.results.push(result.output);
-					console.log("Result stored in context");
 
 					// 发出步骤完成事件
 					this.emit("step:completed", { task, step, result: result.output });
-					console.log("Step complete event emitted");
 
 					// 如果有下一步建议，添加到计划中
 					if (result.nextStep) {
@@ -262,24 +247,11 @@ export class ExecutionAgent extends EventEmitter {
 				metrics: this.calculateMetrics(this.context),
 			};
 
+			await this.generateFinalOutput(task, result, reflection);
+
 			console.log("\n=== Execution Completed ===");
-			console.log("Final result:", result);
 
 			this.emit("complete", { result });
-
-			// AI 可能会使用 file tools 写文件
-			// 这是 AI 的自主行为
-
-			const filePath = `${this.context?.taskSummary}/${task.id}-output.md`;
-			// 执行完成后，生成文档
-			await this.outputService.generateFile(result, {
-				type: "markdown",
-				filePath,
-				metadata: {
-					title: `Task ${task.id} Output`,
-					tags: ["execution-output"],
-				},
-			});
 
 			return result;
 		} catch (error) {
@@ -342,8 +314,9 @@ export class ExecutionAgent extends EventEmitter {
 
 		// 创建新的上下文，保留现有的分析历史（如果存在）
 		const context: ExecutionContext = {
-			task,
+			task: task,
 			goal: state.goal,
+			projectId: state.projectId,
 			taskSummary: state.taskSummary,
 			memory,
 			tools: {}, // 初始化为空对象
@@ -601,7 +574,8 @@ export class ExecutionAgent extends EventEmitter {
 
 				// 如果是文件操作决策
 				if (result.type === "file_operation") {
-					const filePath = `${context.taskSummary}/${result.path}`;
+					const projectId = context.projectId;
+					const filePath = `${projectId}/output/${result.path}`;
 					// 交给 OutputService 处理
 					await this.outputService.handleFileOperation({
 						operation: result.operation,
@@ -761,5 +735,70 @@ export class ExecutionAgent extends EventEmitter {
 		};
 
 		return cacheConfig.toolSpecificTTL?.[toolId] || cacheConfig.default;
+	}
+
+	private async handleStepOutput(
+		task: Task,
+		step: ActionStep,
+		result: any,
+	): Promise<void> {
+		if (!this.context) throw new Error("Context not initialized");
+
+		// 将步骤结果转换为 ExecutionResult
+		const stepResult: ExecutionResult = {
+			success: true,
+			output: [
+				{
+					content:
+						typeof result === "string"
+							? result
+							: JSON.stringify(result, null, 2),
+					type: step.type,
+					toolUsed: step.tools?.[0] || "unknown",
+					taskId: task.id,
+					taskTitle: task.title,
+				},
+			],
+			steps: [step],
+			metrics: {
+				duration: step.metadata?.duration || 0,
+				toolsUsed: step.tools || [],
+				memoryAccessed: this.context.memory.length,
+			},
+		};
+
+		// 保存步骤输出
+		await this.outputService.saveExecutionStep(
+			this.context.projectId,
+			this.context.state.step,
+			stepResult,
+		);
+	}
+
+	private async generateFinalOutput(
+		task: Task,
+		result: ExecutionResult,
+		reflection: any,
+	): Promise<void> {
+		if (!this.context) throw new Error("Context not initialized");
+
+		// 添加反思内容到结果
+		const finalResult: ExecutionResult = {
+			...result,
+			output: [
+				...result.output,
+				{
+					content: `# Execution Summary\n\n${reflection.summary || ""}`,
+					type: "summary",
+					toolUsed: "reflection",
+				},
+			],
+		};
+
+		// 保存最终输出和反思
+		await this.outputService.saveFinalOutput(
+			this.context.projectId,
+			finalResult,
+		);
 	}
 }

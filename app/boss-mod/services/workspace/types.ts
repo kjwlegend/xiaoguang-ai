@@ -5,6 +5,7 @@ import { StoredFile } from "../storage/types";
 
 export interface WorkspaceState {
 	goal: string;
+	projectId: string;
 	taskSummary: string;
 	status: "thinking" | "executing" | "completed" | "failed";
 	thoughts: ThoughtNode[];
@@ -54,4 +55,5 @@ export interface WorkspaceEvents {
 	cleared: void;
 	"file:updated": StoredFile[];
 	error: Error;
+	"workspace:cleared": () => void;
 }

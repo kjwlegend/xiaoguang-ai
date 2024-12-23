@@ -101,4 +101,4 @@ export const fileListTool: Tool = {
 	},
 };
 
-export const fileTools = [fileReadTool, fileWriteTool, fileListTool];
+export const fileTools = [fileWriteTool];

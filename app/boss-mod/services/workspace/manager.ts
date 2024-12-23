@@ -16,6 +16,7 @@ export class WorkspaceManagerImpl
 	private state: WorkspaceState = {
 		goal: "",
 		status: "thinking",
+		projectId: "",
 		taskSummary: "",
 		thoughts: [],
 		memories: [],
@@ -33,6 +34,7 @@ export class WorkspaceManagerImpl
 		const executionAgent = serviceManager.executionAgent;
 		const taskManager = serviceManager.taskManager;
 		const memoryService = serviceManager.memoryService;
+		const planningService = serviceManager.planningService;
 
 		if (!memoryService) {
 			console.error("[WorkspaceManager] Memory service not found");
@@ -135,6 +137,13 @@ export class WorkspaceManagerImpl
 		serviceManager.outputService.on("file:updated", async (data) => {
 			console.log("[WorkspaceManager] File updated:", data);
 			await this.refreshFiles();
+		});
+
+		planningService.on("projectIdGenerated", (projectId) => {
+			this.updateState({ projectId });
+		});
+		planningService.on("projectPlancreated", (projectId, plan) => {
+			serviceManager.outputService.savePlan(projectId, plan);
 		});
 	}
 
@@ -317,6 +326,7 @@ export class WorkspaceManagerImpl
 				this.state = {
 					goal: "",
 					status: "thinking",
+					projectId: "",
 					thoughts: [],
 					memories: [],
 					actions: [],

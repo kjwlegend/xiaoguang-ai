@@ -21,16 +21,16 @@ export interface FileMetadata {
 	created: number;
 	updated: number;
 	version: string;
-	author?: string;
-	status: "draft" | "published";
+	status: "draft" | "published" | "active";
+	isDirectory?: boolean; // 标记是否为目录
+	contentType?: string; // 用于标识内容类型
 }
 
 export interface StoredFile {
 	id: string;
-	path: string;
+	path: string; // 使用路径作为主要的组织结构
 	content: string;
 	metadata: FileMetadata;
-	sections?: FileSection[];
 	lastModified: number;
 }
 
@@ -62,4 +62,20 @@ export interface StorageService {
 
 	// 清理
 	clear(namespace?: string): Promise<void>;
+
+	// Directory operations
+	createDirectory(path: string): Promise<void>;
+	listDirectory(path: string): Promise<StoredFile[]>;
+	deleteDirectory(path: string, recursive?: boolean): Promise<void>;
+	exists(path: string): Promise<boolean>;
+	isDirectory(path: string): Promise<boolean>;
+}
+
+// 添加路径相关的工具类型
+export interface PathInfo {
+	fullPath: string;
+	name: string;
+	parentPath: string;
+	extension: string;
+	isRoot: boolean;
 }

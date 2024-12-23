@@ -23,7 +23,6 @@ interface MetaData {
 	domain?: string;
 	parentId?: string;
 	complexity?: number;
-	priority?: TaskPriority;
 	language?: string;
 	style?: string;
 	tags?: string[];
@@ -37,7 +36,6 @@ export interface BaseTask {
 	description: string;
 	type: TaskType;
 	status: TaskStatus;
-	priority: TaskPriority;
 	dependencies: Dependencies;
 	metadata?: MetaData;
 }

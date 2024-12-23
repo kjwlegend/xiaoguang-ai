@@ -2,14 +2,28 @@ import { type Task, type TaskEventMap } from "./types";
 import { EventEmitter } from "events";
 import { type TaskMemory } from "../../types";
 import { type TaskStatus } from "../../types";
+import { storage } from "../storage/indexed-db";
+
+interface TaskManagerState {
+	tasks: Array<{
+		id: string;
+		task: Task;
+	}>;
+	taskHistory: Array<{
+		taskId: string;
+		memories: TaskMemory[];
+	}>;
+}
 
 export class TaskManager extends EventEmitter {
 	private tasks: Map<string, Task> = new Map();
 	private taskHistory: Map<string, TaskMemory[]> = new Map();
+	private readonly STORAGE_KEY = "task-manager";
 
 	constructor() {
 		super();
 		console.log("[TaskManager] Initialized with empty task map");
+		this.loadState().catch(console.error);
 	}
 
 	// 添加事件类型
@@ -45,6 +59,7 @@ export class TaskManager extends EventEmitter {
 
 		// 存储任务
 		this.tasks.set(task.id, task);
+		this.saveState().catch(console.error);
 
 		// 验证添加结果
 		const addedTask = this.tasks.get(task.id);
@@ -53,12 +68,6 @@ export class TaskManager extends EventEmitter {
 			throw new Error(`Failed to add task ${task.id}`);
 		}
 
-		// console.log(`[TaskManager] Task ${task.id} added successfully:`, addedTask);
-		// console.log(`[TaskManager] Current task count:`, this.tasks.size);
-
-		// 调试当前状态
-
-		// 发出事件
 		this.emit("taskAdded", addedTask);
 	}
 
@@ -94,27 +103,31 @@ export class TaskManager extends EventEmitter {
 			},
 		};
 
-		// 存储更新后的任务
-		this.tasks.set(taskId, updatedTask);
+		try {
+			// 存储更新后的任务
+			this.tasks.set(taskId, updatedTask);
 
-		// 验证更新
-		const verifyTask = this.tasks.get(taskId);
-		if (!verifyTask) {
-			console.error(`[TaskManager] Failed to update task ${taskId}`);
-			throw new Error(`Failed to update task ${taskId}`);
+			// 发出事件
+			this.emit("taskUpdated", updatedTask);
+
+			// 如果任务属于某个组，检查并��新组状态
+			if (task?.metadata?.parentId) {
+				this.updateTaskGroupStatus(task.metadata.parentId);
+			}
+
+			// 保存状态
+			this.saveState().catch(console.error);
+		} catch (error) {
+			console.error(`[TaskManager] Failed to update task ${taskId}:`, error);
+			throw error;
 		}
-
-		// 发出事件
-		this.emit("taskUpdated", verifyTask);
 	}
 
 	// 清理所有任务
 	clear(): void {
-		console.log("[TaskManager] Clearing all tasks");
-		console.log(`[TaskManager] Previous task count:`, this.tasks.size);
-
 		this.tasks.clear();
 		this.taskHistory.clear();
+		this.saveState().catch(console.error);
 
 		console.log(`[TaskManager] Current task count:`, this.tasks.size);
 		this.emit("cleared", undefined);
@@ -141,6 +154,7 @@ export class TaskManager extends EventEmitter {
 		const memories = this.taskHistory.get(taskId) || [];
 		memories.push(memory);
 		this.taskHistory.set(taskId, memories);
+		this.saveState().catch(console.error);
 		this.emit("memoryAdded", { taskId, memory });
 	}
 
@@ -159,11 +173,16 @@ export class TaskManager extends EventEmitter {
 		const task = this.tasks.get(taskId);
 		return task?.status === "completed";
 	}
-
 	// 检查任务是否已批准
 	isTaskApproved(taskId: string): boolean {
 		const task = this.tasks.get(taskId);
-		return task?.status === "approved";
+
+		if (!task) {
+			console.log(`[TaskManager] Task ${taskId} not found`);
+			return false;
+		}
+		const isApproved = task.status !== "pending" && task.status !== "rejected";
+		return isApproved;
 	}
 
 	// 获取所有依赖已批准的待处理任务
@@ -178,7 +197,7 @@ export class TaskManager extends EventEmitter {
 
 	public async initialize(): Promise<void> {
 		console.log("[TaskManager] Initializing...");
-		// 1. 清理现有状态
+		// // 1. 清理现有状态
 		this.tasks.clear();
 		this.taskHistory.clear();
 
@@ -202,7 +221,7 @@ export class TaskManager extends EventEmitter {
 		// 3. 重建索引和依赖关系
 		this.rebuildDependencies();
 
-		// 4. 发出恢复完成事件
+		// 4. 发出恢复事件
 		this.emit("tasksRestored", undefined);
 	}
 
@@ -225,5 +244,88 @@ export class TaskManager extends EventEmitter {
 	private setupEventListeners(): void {
 		// Add any event listeners here if needed
 		console.log("[TaskManager] Setting up event listeners");
+	}
+
+	private updateTaskGroupStatus(groupId: string): void {
+		const group = this.tasks.get(groupId);
+		if (!group || group.type !== "task_group") return;
+
+		const children = Array.from(this.tasks.values()).filter(
+			(task) => task.metadata?.parentId === groupId,
+		);
+
+		if (
+			children.length > 0 &&
+			children.every((task) => task.status === "completed")
+		) {
+			this.updateTaskStatus(groupId, "completed");
+		}
+	}
+
+	// Add new method to persist state
+	private async saveState(): Promise<void> {
+		try {
+			// 转换 Map 为可序列化的数组格式
+			const serializedTasks = Array.from(this.tasks.entries()).map(
+				([id, task]) => ({
+					id,
+					task: {
+						...task,
+						id: task.id.startsWith("T-") ? task.id : `T-${task.id}`,
+					},
+				}),
+			);
+
+			const serializedHistory = Array.from(this.taskHistory.entries()).map(
+				([taskId, memories]) => ({
+					taskId,
+					memories,
+				}),
+			);
+
+			const state: TaskManagerState = {
+				tasks: serializedTasks,
+				taskHistory: serializedHistory,
+			};
+
+			await storage.setState(this.STORAGE_KEY, state);
+		} catch (error) {
+			console.error("[TaskManager] Failed to save state:", error);
+			throw error;
+		}
+	}
+
+	// Add new method to load state
+	private async loadState(): Promise<void> {
+		try {
+			const state = await storage.getState<TaskManagerState>(this.STORAGE_KEY);
+			if (!state) return;
+
+			// 清空现有数据
+			this.tasks.clear();
+			this.taskHistory.clear();
+
+			// 恢复任务
+			if (Array.isArray(state.tasks)) {
+				state.tasks.forEach(({ id, task }) => {
+					this.tasks.set(id, {
+						...task,
+						id: task.id.startsWith("T-") ? task.id : `T-${task.id}`,
+					});
+				});
+			}
+
+			// 恢复历史记录
+			if (Array.isArray(state.taskHistory)) {
+				state.taskHistory.forEach(({ taskId, memories }) => {
+					this.taskHistory.set(taskId, memories);
+				});
+			}
+
+			this.emit("tasksRestored", undefined);
+		} catch (error) {
+			console.error("[TaskManager] Failed to load state:", error);
+			throw error;
+		}
 	}
 }

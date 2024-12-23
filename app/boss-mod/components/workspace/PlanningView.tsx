@@ -150,6 +150,10 @@ export function PlanningView() {
 			const plan = await planningService.createPlan({
 				goal: currentPrompt,
 				model: "gpt-4o",
+				projectId: state.projectId,
+				constraints: {
+					language: "zh",
+				},
 			});
 
 			const taskSummary = plan.taskSummary;
@@ -172,11 +176,6 @@ export function PlanningView() {
 				goal: currentPrompt,
 			});
 
-			// const planDoc = generatePlanningDoc({
-			// 	...updatedSession,
-			// });
-			// await saveFile(`${taskSummary}/${updatedSession.id}-plan.md`, planDoc);
-
 			setCurrentPrompt("");
 		} catch (error) {
 			console.error("Planning failed:", error);
@@ -195,52 +194,48 @@ export function PlanningView() {
 		try {
 			console.log("[PlanningView] Approving task:", taskId);
 
-			// 查找任务和其所属的任务组
+			// 辅助函数：在思维树中查找指定任务及其所属任务组
+			// 返回元组 [任务节点, 任务组节点]
 			const findTaskAndGroup = (
 				thoughts: ThoughtNode[],
 			): [ThoughtNode | null, ThoughtNode | null] => {
-				console.log(
-					"[PlanningView] Finding task and group for taskId:",
-					taskId,
-				);
-				console.log("[PlanningView] Searching through thoughts:", thoughts);
-
+				// 遍历所有思维节点，查找任务组
 				for (const group of thoughts) {
 					if (group.type === "task_group") {
-						console.log("[PlanningView] Checking task group:", group);
+						// 在任务组的子节点中查找目标任务
 						const task = group.children?.find((child) => child.id === taskId);
 						if (task) {
-							console.log("[PlanningView] Found task:", task);
-							console.log("[PlanningView] In group:", group);
 							return [task, group];
 						}
 					}
 				}
-				console.log("[PlanningView] Task and group not found");
 				return [null, null];
 			};
 
+			// 在当前会话的思维树中查找任务和任务组
 			const [task, taskGroup] = session?.thoughts
 				? findTaskAndGroup(session.thoughts)
 				: [null, null];
-
-			console.log("[PlanningView] Found task:", task);
-			console.log("[PlanningView] Found task group:", taskGroup);
-
+			// 如果未找到任务或任务组，终止操作
 			if (!task || !taskGroup) {
-				console.error("[PlanningView] Task or group not found:", taskId);
 				return;
 			}
 
-			// 检查依赖任务
-			const dependencies = task.metadata?.dependencies || [];
+			// 获取任务的依赖项
+			const dependencies = task.dependencies || [];
 			console.log("[PlanningView] Task dependencies:", dependencies);
 
+			// 检查是否存在未批准的依赖任务
 			const unApprovedDeps = dependencies.filter(
 				(depId) => !planningService.isTaskApproved(depId),
 			);
-			console.log("[PlanningView] Unapproved dependencies:", unApprovedDeps);
+			console.log(
+				"[PlanningView] Unapproved dependencies:",
+				unApprovedDeps,
+				unApprovedDeps.map((item) => item),
+			);
 
+			// 如果存在未批准的依赖任务，显示提示并终止操作
 			if (unApprovedDeps.length > 0) {
 				toast({
 					title: "依赖任务未批准",
@@ -250,17 +245,18 @@ export function PlanningView() {
 				return;
 			}
 
-			// 批准任务
+			// 通过规划服务批准任务
 			await planningService.approveTask(taskId);
 
-			// 更新状态
+			// 更新会话状态
 			setSession((prev) => {
 				if (!prev) return null;
 
+				// 辅助函数：递归更新思维树中的任务状态
 				const updateThoughts = (thoughts: ThoughtNode[]): ThoughtNode[] => {
 					return thoughts.map((thought) => {
 						if (thought.id === taskGroup.id) {
-							// 更新任务组
+							// 更新任务组中的目标任务状态
 							const updatedChildren =
 								thought.children?.map((child) =>
 									child.id === taskId
@@ -268,7 +264,7 @@ export function PlanningView() {
 										: child,
 								) || [];
 
-							// 只要有一个子任务被批准，父任务组就标记为approved
+							// 如果任务组中有任何已批准的任务，将任务组标记为已批准
 							const hasApprovedChild = updatedChildren.some(
 								(child) => child.status === "approved",
 							);
@@ -283,23 +279,25 @@ export function PlanningView() {
 					});
 				};
 
+				// 更新思维树
 				const updatedThoughts = updateThoughts(prev.thoughts);
 
-				// 同步到 workspace
+				// 将更新后的状态同步到工作区
 				updateState({ thoughts: updatedThoughts }).catch((error) => {
 					console.error("[PlanningView] Failed to sync with workspace:", error);
 				});
-
 				return {
 					...prev,
 					thoughts: updatedThoughts,
 				};
 			});
 
+			// 显示成功提示
 			toast({
 				description: "任务已批准",
 			});
 		} catch (error) {
+			// 错误处理
 			console.error("[PlanningView] Failed to approve task:", error);
 			toast({
 				title: "任务批准失败",
@@ -443,7 +441,6 @@ export function PlanningView() {
 			content: group.title,
 			timestamp: new Date().toLocaleTimeString(),
 			status: "pending",
-			priority: group.tasks[0]?.priority || 3,
 			dependencies: [],
 			metadata: {
 				dependencies: [],
@@ -456,49 +453,12 @@ export function PlanningView() {
 				content: task.title,
 				timestamp: new Date().toLocaleTimeString(),
 				status: "pending",
-				priority: task.priority,
-				dependencies: task.dependencies.map((depId) => `T-${depId}`),
+				dependencies: task.dependencies.map((depId) => `${depId}`),
 				metadata: {
-					priority: task.priority,
-					dependencies: task.dependencies.map((depId) => `T-${depId}`),
+					dependencies: task.dependencies.map((depId) => `${depId}`),
 				},
 			})),
 		}));
-	};
-
-	// 生成规划文档
-	const generatePlanningDoc = (session: ThinkingSession): string => {
-		return `# ${session.goal}
-
-## 规划时间
-${new Date().toLocaleString()}
-
-## 任务解
-${session.thoughts
-	.filter((t) => t.type === "task_group")
-	.map(
-		(group) => `
-### ${group.content}
-${group.children
-	?.map(
-		(task) => `
-- ${task.content}
-  - 优先级: P${task.metadata?.priority}
-  - 状态: ${task.status}
-  ${task.metadata?.dependencies?.length ? `- 依赖: ${task.metadata.dependencies.join(", ")}` : ""}
-`,
-	)
-	.join("")}
-`,
-	)
-	.join("\n")}
-
-## 分析
-${session.thoughts
-	.filter((t) => t.type === "task_group")
-	.map((t) => `- ${t.content}`)
-	.join("\n")}
-`;
 	};
 
 	// 将 ThoughtNode[] 转换回 PlanningResult
@@ -531,11 +491,9 @@ ${session.thoughts
 					description: task.content,
 					type: "task" as const,
 					status: task.status || "pending",
-					priority: task.metadata?.priority || 1,
 					dependencies: task.metadata?.dependencies || [],
 					metadata: {
 						parentId: group.id,
-						priority: task.metadata?.priority || 1,
 						dependencies: task.metadata?.dependencies || [],
 					},
 				})),
@@ -546,46 +504,6 @@ ${session.thoughts
 
 		console.log("[PlanningView] Converted plan:", plan);
 		return plan;
-	};
-
-	// 注册任务到 PlanningService
-	const registerTasksToPlanningService = (plan: PlanningResult) => {
-		try {
-			console.log("[PlanningView] Registering tasks to PlanningService:", plan);
-
-			// 清理所有任务并恢复计划
-			planningService.clear();
-			planningService.restorePlan(plan);
-
-			console.log("[PlanningView] Tasks registration completed");
-		} catch (error) {
-			console.error("[PlanningView] Failed to register tasks:", error);
-			toast({
-				title: "任务恢复失败",
-				description: "无法恢复任务状态",
-				variant: "destructive",
-			});
-		}
-	};
-
-	// 辅助函数：计算复杂度
-	const calculateComplexity = (
-		taskGroups: PlanningResult["taskGroups"],
-	): number => {
-		const taskCount = taskGroups.reduce(
-			(count, group) => count + group.tasks.length,
-			0,
-		);
-		const dependencyCount = taskGroups.reduce((count, group) => {
-			return (
-				count +
-				group.tasks.reduce(
-					(taskCount, task) => taskCount + task.dependencies.length,
-					0,
-				)
-			);
-		}, 0);
-		return Math.min(10, taskCount * 0.4 + dependencyCount * 0.6);
 	};
 
 	return (
@@ -669,20 +587,12 @@ interface ThoughtNodeProps {
 	onReject: (taskId: string) => void;
 	level: number;
 }
-
 function ThoughtNode({
 	thought,
 	onApprove,
 	onReject,
 	level,
 }: ThoughtNodeProps) {
-	// 对子任务进行排序（P1最高）
-	const sortedChildren = thought.children
-		? [...thought.children].sort(
-				(a, b) => (a.metadata?.priority || 5) - (b.metadata?.priority || 5),
-			)
-		: undefined;
-
 	return (
 		<div className="space-y-2" style={{ marginLeft: `${level * 20}px` }}>
 			<Card className="p-4">
@@ -707,9 +617,6 @@ function ThoughtNode({
 							</div>
 							<p className="text-sm">{thought.content}</p>
 							<div className="space-x-4 text-xs text-muted-foreground">
-								{thought.metadata?.priority && (
-									<span>优先级: P{thought.metadata.priority}</span>
-								)}
 								{thought.dependencies && thought.dependencies.length > 0 && (
 									<span>依赖: {thought.dependencies.join(", ")}</span>
 								)}
@@ -737,9 +644,9 @@ function ThoughtNode({
 					</div>
 				</div>
 			</Card>
-			{sortedChildren && (
+			{thought.children && (
 				<div className="ml-4 space-y-2">
-					{sortedChildren.map((child) => (
+					{thought.children.map((child) => (
 						<ThoughtNode
 							key={child.id}
 							thought={child}

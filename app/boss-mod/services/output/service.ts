@@ -1,10 +1,18 @@
 import { EventEmitter } from "events";
-import { OutputService, OutputOptions, FileOperation } from "./types";
+import {
+	OutputService,
+	OutputOptions,
+	FileOperation,
+	ProjectStructure,
+	OutputPaths,
+} from "./types";
 import { FileType, StoredFile } from "../storage/types";
 import { ExecutionResult } from "../execution/types";
 import { storage } from "../storage/indexed-db";
 import { nanoid } from "nanoid";
 import { OutputEvents } from "./types";
+import path from "path";
+import { PlanningResult } from "../../types";
 
 export class OutputServiceImpl extends EventEmitter implements OutputService {
 	constructor() {
@@ -28,10 +36,9 @@ export class OutputServiceImpl extends EventEmitter implements OutputService {
 		result: ExecutionResult,
 		options: OutputOptions,
 	): Promise<StoredFile> {
-		// 1. 创建文档基础结构
 		const file: StoredFile = {
 			id: nanoid(),
-			path: options.filePath || `unknown-${nanoid()}.md`,
+			path: options.filePath || `${options.projectId}/unknown-${nanoid()}.md`,
 			content: "",
 			metadata: {
 				title: options.metadata?.title || "Untitled Document",
@@ -41,22 +48,20 @@ export class OutputServiceImpl extends EventEmitter implements OutputService {
 				updated: Date.now(),
 				version: "1.0.0",
 				status: "draft",
+				contentType: options.metadata?.contentType,
 			},
-			sections: [],
 			lastModified: Date.now(),
 		};
 
 		try {
-			// 2. 处理执行结果
 			const content = await this.processExecutionResult(result);
 			file.content = content;
 
-			// 3. 保存到存储
+			// 确保项目目录存在
+			await this.ensureProjectStructure(options.projectId);
 			await storage.saveFile(file.path, file);
 
-			// 4. 发出文档生成事件
 			this.emit("file:generated", file);
-
 			return file;
 		} catch (error) {
 			console.error("Error generating file:", error);
@@ -158,8 +163,10 @@ ${JSON.stringify(result.output[index], null, 2)}
 	}
 
 	async handleFileOperation(operation: FileOperation): Promise<void> {
+		const finalResultPath = operation.path;
 		// 1. 创建或获取文档
-		let document = await this.findOrCreateDocument(operation.path);
+		let document = await this.findOrCreateDocument(finalResultPath);
+		await storage.createDirectory(finalResultPath);
 
 		// 2. 根据操作类型处理内容
 		switch (operation.operation) {
@@ -300,7 +307,6 @@ ${JSON.stringify(result.output[index], null, 2)}
 				version: "1.0.0",
 				status: "draft",
 			},
-			sections: [],
 			lastModified: Date.now(),
 		};
 
@@ -332,6 +338,216 @@ ${JSON.stringify(result.output[index], null, 2)}
 		sections.sort((a, b) => a.timestamp - b.timestamp);
 
 		return sections.map((section) => section.content).join("\n\n");
+	}
+
+	private getProjectStructure(projectId: string): ProjectStructure {
+		return {
+			projectDir: `${projectId}`,
+			stepsDir: `${projectId}/steps`,
+			outputDir: `${projectId}/output`,
+		};
+	}
+
+	private getOutputPaths(projectId: string): OutputPaths {
+		const { projectDir, stepsDir, outputDir } =
+			this.getProjectStructure(projectId);
+		return {
+			planPath: `${projectDir}/plan.md`,
+			currentStepPath: `${stepsDir}/step-{n}.md`,
+			finalResultPath: `${outputDir}/final-result.md`,
+			reflectionPath: `${outputDir}/reflection.md`,
+		};
+	}
+
+	async initializeProjectStructure(projectId: string): Promise<void> {
+		const structure = this.getProjectStructure(projectId);
+
+		// 创建所需的目录结构
+		for (const dir of Object.values(structure)) {
+			await storage.createDirectory(dir);
+		}
+
+		this.emit("project:initialized", { projectId, structure });
+	}
+
+	async savePlan(projectId: string, plan: PlanningResult): Promise<StoredFile> {
+		const { planPath } = this.getOutputPaths(projectId);
+
+		const planContent = plan.taskGroups
+			.map((group) => {
+				return `## ${group.title}\n${group.tasks.map((task) => `${task.title}\n${task.description}`).join("\n\n")}`;
+			})
+			.join("\n\n");
+
+		const planFile: StoredFile = {
+			id: nanoid(),
+			path: planPath,
+			content: planContent,
+			metadata: {
+				title: "Project Plan",
+				type: "markdown",
+				tags: ["plan"],
+				created: Date.now(),
+				updated: Date.now(),
+				version: "1.0.0",
+				status: "active",
+				contentType: "plan",
+			},
+			lastModified: Date.now(),
+		};
+
+		await storage.saveFile(planPath, planFile);
+		this.emit("plan:saved", planFile);
+		return planFile;
+	}
+
+	async saveExecutionStep(
+		projectId: string,
+		stepNumber: number,
+		result: ExecutionResult,
+	): Promise<StoredFile> {
+		const { stepsDir } = this.getProjectStructure(projectId);
+
+		const stepTitle = result.steps.map((item) => item.content).join("\n");
+		const stepExpectOutcome = result.steps
+			.map((item) => item.expectedOutcome)
+			.join("\n");
+
+		const stepResult = result.output.map((item) => item.content).join("\n");
+
+		const taskTitle = result.output[0].taskTitle;
+
+		const taskPath = taskTitle.replace(/\s+/g, "-");
+
+		const docContent = `
+步骤任务: ${stepTitle}
+期望结果: ${stepExpectOutcome}
+
+步骤输出: 
+${stepResult}
+        `;
+
+		const folderPath = `${stepsDir}/${taskPath}`;
+
+		await storage.createDirectory(folderPath);
+
+		const stepPath = `${stepsDir}/${taskPath}/step-${stepNumber.toString().padStart(2, "0")}.md`;
+
+		const stepFile: StoredFile = {
+			id: nanoid(),
+			path: stepPath,
+			content: docContent,
+			metadata: {
+				title: `Execution Step ${stepNumber}`,
+				type: "markdown",
+				tags: ["step", `step-${stepNumber}`],
+				created: Date.now(),
+				updated: Date.now(),
+				version: "1.0.0",
+				status: "active",
+				contentType: "step",
+			},
+			lastModified: Date.now(),
+		};
+
+		await storage.saveFile(stepPath, stepFile);
+		this.emit("step:saved", stepFile);
+		return stepFile;
+	}
+
+	async saveFinalOutput(
+		projectId: string,
+		result: ExecutionResult,
+	): Promise<[StoredFile, StoredFile]> {
+		const { finalResultPath, reflectionPath } = this.getOutputPaths(projectId);
+
+		// 保存最终结果
+		const finalResult = await this.generateFile(result, {
+			projectId,
+			type: "markdown",
+			filePath: finalResultPath,
+			metadata: {
+				title: "Final Result",
+				tags: ["output", "final"],
+				contentType: "final-result",
+			},
+		});
+
+		// 生成并保存反思文档
+		const reflection = await this.generateFile(result, {
+			projectId,
+			type: "markdown",
+			filePath: reflectionPath,
+			metadata: {
+				title: "Project Reflection",
+				tags: ["output", "reflection"],
+				contentType: "reflection",
+			},
+		});
+
+		this.emit("output:completed", { finalResult, reflection });
+		return [finalResult, reflection];
+	}
+
+	async ensureProjectStructure(projectId: string): Promise<void> {
+		const structure = this.getProjectStructure(projectId);
+
+		// Check if project already exists
+		if (await storage.exists(structure.projectDir)) {
+			return;
+		}
+
+		// Create project directory structure
+		await this.initializeProjectStructure(projectId);
+	}
+
+	async getProjectFiles(projectId: string): Promise<StoredFile[]> {
+		const { projectDir } = this.getProjectStructure(projectId);
+		const files = await storage.listFiles();
+		return files.filter((file) => file.path.startsWith(projectDir));
+	}
+
+	async cleanupProject(projectId: string): Promise<void> {
+		const { projectDir } = this.getProjectStructure(projectId);
+		await storage.deleteDirectory(projectDir, true);
+		this.emit("project:cleaned", { projectId });
+	}
+
+	async getStepFiles(projectId: string): Promise<StoredFile[]> {
+		const { stepsDir } = this.getProjectStructure(projectId);
+		const files = await storage.listFiles();
+		return files
+			.filter((file) => file.path.startsWith(stepsDir))
+			.sort((a, b) => {
+				const getStepNumber = (path: string) => {
+					const match = path.match(/step-(\d+)\.md$/);
+					return match ? parseInt(match[1], 10) : 0;
+				};
+				return getStepNumber(a.path) - getStepNumber(b.path);
+			});
+	}
+
+	async getProjectSummary(projectId: string): Promise<{
+		plan?: StoredFile;
+		steps: StoredFile[];
+		finalResult?: StoredFile;
+		reflection?: StoredFile;
+	}> {
+		const paths = this.getOutputPaths(projectId);
+
+		const [plan, steps, finalResult, reflection] = await Promise.all([
+			storage.readFile(paths.planPath).catch(() => undefined),
+			this.getStepFiles(projectId),
+			storage.readFile(paths.finalResultPath).catch(() => undefined),
+			storage.readFile(paths.reflectionPath).catch(() => undefined),
+		]);
+
+		return {
+			plan: plan as StoredFile | undefined,
+			steps: steps as StoredFile[],
+			finalResult: finalResult as StoredFile | undefined,
+			reflection: reflection as StoredFile | undefined,
+		};
 	}
 }
 

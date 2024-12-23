@@ -1,7 +1,10 @@
 import type { TaskStatus } from "../types";
 
 // ID 生成规则
-export function generateId(type: "task" | "group" | "memory" | "step"): string {
+export function generateId(
+	type: "task" | "group" | "memory" | "step",
+	id?: string,
+): string {
 	const prefix = {
 		task: "T",
 		group: "G",
@@ -9,7 +12,10 @@ export function generateId(type: "task" | "group" | "memory" | "step"): string {
 		step: "S",
 	}[type];
 
-	return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+	const random = Math.random().toString(36).slice(2, 7);
+	const originalId = id ? `-${id}` : "";
+
+	return `${prefix}${originalId}-${random}`;
 }
 
 // 状态转换规则

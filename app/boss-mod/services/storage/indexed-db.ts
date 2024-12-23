@@ -5,8 +5,10 @@ import {
 	StorageEventMap,
 	StoredFile,
 	FileType,
+	PathInfo,
 } from "./types";
 import { EventEmitter } from "events";
+import { nanoid } from "nanoid";
 const DB_NAME = "boss-mod-storage";
 const DB_VERSION = 3;
 
@@ -131,7 +133,7 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 			timestamp: Date.now(),
 		});
 
-		console.log(`[Storage] State saved for key: ${key}`, value);
+		// console.log(`[Storage] State saved for key: ${key}`, value);
 	}
 
 	async getState<T>(key: string): Promise<T | null> {
@@ -145,7 +147,7 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 			return null;
 		}
 
-		console.log(`[Storage] State loaded for key: ${key}`, state.value);
+		// console.log(`[Storage] State loaded for key: ${key}`, state.value);
 		return state.value as T;
 	}
 
@@ -197,6 +199,147 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 			await tx.objectStore("files").clear();
 			await tx.objectStore("states").clear();
 		}
+	}
+
+	/**
+	 * Parses a file path into its components.
+	 * @param path - The file path to parse
+	 * @returns PathInfo object containing path components
+	 * - fullPath: Normalized complete path
+	 * - name: File/directory name
+	 * - parentPath: Path of parent directory
+	 * - extension: File extension (empty for directories)
+	 * - isRoot: Whether this is the root path
+	 */
+	private parsePath(path: string): PathInfo {
+		const normalized = this.normalizePath(path);
+		// 获取路径中的文件/目录名称
+		const name = normalized.split("/").pop() || "";
+		// 获取父目录路径
+		const parentPath = normalized.substring(0, normalized.lastIndexOf("/"));
+		// 获取文件扩展名,如果是目录则为空字符串
+		const extension = name.includes(".") ? name.split(".").pop() || "" : "";
+
+		return {
+			fullPath: normalized,
+			name,
+			parentPath,
+			extension,
+			isRoot: normalized === "" || normalized === "/",
+		};
+	}
+
+	/**
+	 * Creates a new directory at the specified path.
+	 * Will recursively create parent directories if they don't exist.
+	 * Directories are stored as special StoredFile objects with isDirectory=true.
+	 *
+	 * @param path - Path where directory should be created
+	 * @throws Error if directory creation fails
+	 */
+	async createDirectory(path: string): Promise<void> {
+		const pathInfo = this.parsePath(path);
+
+		// Ensure parent directory exists by recursively creating it if needed
+		if (!pathInfo.isRoot) {
+			const parentExists = await this.exists(pathInfo.parentPath);
+			if (!parentExists) {
+				await this.createDirectory(pathInfo.parentPath);
+			}
+		}
+
+		// Create directory entry as a special StoredFile
+		const dirFile: StoredFile = {
+			id: nanoid(),
+			path: pathInfo.fullPath,
+			content: "",
+			metadata: {
+				title: pathInfo.name,
+				type: "directory" as FileType,
+				tags: [],
+				created: Date.now(),
+				updated: Date.now(),
+				version: "1.0.0",
+				status: "active",
+				isDirectory: true,
+			},
+			lastModified: Date.now(),
+		};
+
+		await this.saveFile(pathInfo.fullPath, dirFile);
+	}
+
+	async listDirectory(path: string): Promise<StoredFile[]> {
+		const pathInfo = this.parsePath(path);
+		const files = await this.listFiles();
+
+		return files.filter((file) => {
+			const filePathInfo = this.parsePath(file.path);
+			return filePathInfo.parentPath === pathInfo.fullPath;
+		});
+	}
+
+	async getDirectoryTree(path: string = "/"): Promise<StoredFile[]> {
+		const files = await this.listFiles();
+		return this.buildTree(files, path);
+	}
+
+	private buildTree(files: StoredFile[], rootPath: string): StoredFile[] {
+		const normalizedRoot = this.normalizePath(rootPath);
+
+		return files.filter((file) => {
+			const pathInfo = this.parsePath(file.path);
+			return pathInfo.parentPath === normalizedRoot;
+		});
+	}
+
+	async exists(path: string): Promise<boolean> {
+		try {
+			await this.readFile(path);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	async isDirectory(path: string): Promise<boolean> {
+		try {
+			const file = await this.readFile(path);
+			return Boolean(file.metadata.isDirectory);
+		} catch {
+			return false;
+		}
+	}
+
+	async deleteDirectory(path: string, recursive = false): Promise<void> {
+		const pathInfo = this.parsePath(path);
+		const contents = await this.listDirectory(path);
+
+		if (!recursive && contents.length > 0) {
+			throw new Error("Directory not empty");
+		}
+
+		// 递归删除子内容
+		for (const item of contents) {
+			if (item.metadata.isDirectory) {
+				await this.deleteDirectory(item.path, true);
+			} else {
+				await this.deleteFile(item.path);
+			}
+		}
+
+		// 删除目录本身
+		await this.deleteFile(path);
+	}
+
+	private normalizePath(path: string): string {
+		return (
+			path
+				.replace(/\/+/g, "/") // 替换多个斜杠为单个
+				.replace(/^\//, "") // 移除开头的斜杠
+				.replace(/\/$/, "") || // 移除结尾的斜杠
+			"/"
+		); // 如果为空则返回根路径
 	}
 }
 

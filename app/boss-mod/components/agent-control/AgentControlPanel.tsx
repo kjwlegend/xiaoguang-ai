@@ -44,6 +44,13 @@ export function AgentControlPanel() {
 		clear: clearWorkspace,
 		updateState,
 	} = useWorkspace();
+	const { services } = useServices();
+	const { taskQueue, taskManager, planningService } = services;
+
+	const taskQueueStatus = taskQueue.getStatus();
+
+	console.log("[AgentControl] Task queue status:", taskQueueStatus);
+
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [isPaused, setIsPaused] = useState(true);
 	const [planningModel, setPlanningModel] = useState<ModelType>("gpt-4o");
@@ -54,8 +61,6 @@ export function AgentControlPanel() {
 	const [thoughts, setThoughts] = useState<ThoughtNode[]>([]);
 
 	// 添加 PlanningService 实例
-	const { services } = useServices();
-	const { planningService, taskManager } = services;
 
 	const hasBalance = useChatBalanceStore((state) => state.hasBalance);
 
@@ -77,17 +82,6 @@ export function AgentControlPanel() {
 		const handleTaskUpdated = (task: BaseTask) => {
 			console.log("[AgentControl] Task status changed:", task);
 			// 如果任务被批准且系统未暂停,则执行该任务
-			if (task.status === "approved" && !isPaused) {
-				console.log("[AgentControl] Executing approved task:", task.id);
-				planningService.executeTask(task.id).catch((error) => {
-					console.error("[AgentControl] Failed to execute task:", error);
-					toast({
-						title: "任务执行失败",
-						description: error instanceof Error ? error.message : "未知错误",
-						variant: "destructive",
-					});
-				});
-			}
 		};
 
 		// 注册事件监听器
@@ -99,7 +93,7 @@ export function AgentControlPanel() {
 			taskManager.off("taskAdded", handleTaskAdded);
 			taskManager.off("taskUpdated", handleTaskUpdated);
 		};
-	}, [planningService, isPaused, toast, taskManager]);
+	}, [isPaused, toast, taskManager]);
 
 	// 监听计划状态变化
 	useEffect(() => {
@@ -125,11 +119,9 @@ export function AgentControlPanel() {
 					description: task.description,
 					status: task.status,
 					timestamp: new Date().toISOString(),
-					priority: task.priority || 1,
 					dependencies: task.dependencies || [],
 					metadata: {
 						groupId: group.id,
-						priority: task.priority,
 						dependencies: task.dependencies,
 					},
 				})),
@@ -214,55 +206,22 @@ export function AgentControlPanel() {
 			if (isPaused) {
 				// 恢复执行
 				console.log("[AgentControl] Starting task execution");
-				planningService.resumeExecution();
-
-				// 调试当前状态
-				console.log("[AgentControl] Debugging current state");
-				try {
-					planningService.debugPlanState();
-				} catch (error) {
-					console.error("[AgentControl] Debug state error:", error);
-				}
+				taskQueue.resume();
 
 				// 获取所有任务并检查待执行的已批准任务
 				const allTasks = taskManager.getAllTasks();
-				console.log("[AgentControl] Task manager state:", {
-					taskCount: allTasks.length,
-					taskMap: taskManager,
-				});
 
 				// 过滤出已批准但未在执行队列中的任务
 				const approvedTasks = allTasks.filter(
 					(task: Task) =>
-						task.status === "approved" &&
-						!planningService.isTaskQueued(task.id),
+						task.status === "approved" && !taskQueue.isTaskQueued(task.id),
 				);
 
 				console.log("[AgentControl] Found approved tasks:", approvedTasks);
-
-				if (approvedTasks.length > 0) {
-					// 执行所有已批准的任务
-					console.log(
-						"[AgentControl] Processing approved tasks:",
-						approvedTasks,
-					);
-					await Promise.all(
-						approvedTasks.map((task: Task) =>
-							planningService.executeTask(task.id).catch((error) => {
-								console.error(
-									`[AgentControl] Failed to execute task ${task.id}:`,
-									error,
-								);
-							}),
-						),
-					);
-				} else {
-					console.log("[AgentControl] No approved tasks found");
-				}
 			} else {
 				// 暂停执行
 				console.log("[AgentControl] Pausing task execution");
-				planningService.pauseExecution();
+				taskQueue.pause();
 			}
 
 			// 更新暂停状态并显示提示
