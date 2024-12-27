@@ -40,7 +40,7 @@ export class TaskManager extends EventEmitter {
 
 	// 添加任务
 	addTask(task: Task): void {
-		// console.log(`[TaskManager] Adding task:`, task);
+		console.log(`[TaskManager] Adding task:`, task);
 
 		// 确保任务有有效的 ID
 		if (!task.id) {
@@ -90,9 +90,11 @@ export class TaskManager extends EventEmitter {
 		console.log(`[TaskManager] Updating task ${taskId} status to ${status}`);
 		const task = this.tasks.get(taskId);
 		if (!task) {
-			console.error(`[TaskManager] Task ${taskId} not found`);
-			return;
+			const error = new Error(`Task ${taskId} not found`);
+			console.error(`[TaskManager] ${error.message}`);
+			throw error;
 		}
+		console.log("[TaskManager] Updating task:", task);
 
 		const updatedTask = {
 			...task,
@@ -104,21 +106,25 @@ export class TaskManager extends EventEmitter {
 		};
 
 		try {
-			// 存储更新后的任务
+			// Store the updated task first
 			this.tasks.set(taskId, updatedTask);
 
-			// 发出事件
-			this.emit("taskUpdated", updatedTask);
+			// Emit event with safe cloned data to prevent undefined references
+			this.emit("taskUpdated", { ...updatedTask });
 
-			// 如果任务属于某个组，检查并��新组状态
-			if (task?.metadata?.parentId) {
-				this.updateTaskGroupStatus(task.metadata.parentId);
+			// Check for parent task group
+			if (task.groupId) {
+				this.updateTaskGroupStatus(task.groupId);
 			}
 
-			// 保存状态
-			this.saveState().catch(console.error);
+			// Save state
+			this.saveState().catch((error) => {
+				console.error(`[TaskManager] Failed to save state:`, error);
+			});
 		} catch (error) {
 			console.error(`[TaskManager] Failed to update task ${taskId}:`, error);
+			// Revert the task update
+			this.tasks.set(taskId, task);
 			throw error;
 		}
 	}
@@ -250,6 +256,7 @@ export class TaskManager extends EventEmitter {
 		const group = this.tasks.get(groupId);
 		if (!group || group.type !== "task_group") return;
 
+		console.log("[TaskManager] Updating task group status:", group);
 		const children = Array.from(this.tasks.values()).filter(
 			(task) => task.metadata?.parentId === groupId,
 		);

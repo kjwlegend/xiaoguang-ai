@@ -55,6 +55,8 @@ export class TaskQueueService extends EventEmitter {
 
 		this.taskManager.on("taskUpdated", (task: Task) => {
 			// 当任务状态更新时，更新队列中的任务
+			console.log("[TaskQueue] Task updated:", task);
+			console.log("[TaskQueue] Queue:", this.queue);
 			const queuedTask = this.queue.find((t) => t.id === task.id);
 			if (queuedTask) {
 				queuedTask.status = task.status;
@@ -173,6 +175,8 @@ export class TaskQueueService extends EventEmitter {
 			console.log("[TaskQueue] Queue is paused or processing, skipping");
 			return;
 		}
+
+		console.log("[TaskQueue] Processing next task");
 
 		// 使用 getNextExecutableTask 替代简单的查找
 		const nextTask = this.getNextExecutableTask();
@@ -346,6 +350,8 @@ export class TaskQueueService extends EventEmitter {
 		console.log("[TaskQueue] Pausing queue processing");
 		if (this.status !== "paused") {
 			this.status = "paused";
+			this.saveState();
+
 			this.emit("queuePaused");
 		}
 	}
@@ -355,6 +361,8 @@ export class TaskQueueService extends EventEmitter {
 		console.log("[TaskQueue] Resuming queue processing");
 		if (this.status === "paused") {
 			this.status = "idle";
+
+			this.saveState();
 			this.emit("queueResumed");
 
 			this.processNextTask();

@@ -200,11 +200,13 @@ export function PlanningView() {
 				thoughts: ThoughtNode[],
 			): [ThoughtNode | null, ThoughtNode | null] => {
 				// 遍历所有思维节点，查找任务组
+
 				for (const group of thoughts) {
 					if (group.type === "task_group") {
 						// 在任务组的子节点中查找目标任务
 						const task = group.children?.find((child) => child.id === taskId);
 						if (task) {
+							console.log("[PlanningView] Found task:", task);
 							return [task, group];
 						}
 					}

@@ -132,6 +132,7 @@ export class PlanningService extends EventEmitter {
 	}
 
 	// 注册任务到任务管理器
+	// TODO BUG;
 	private registerTasks(plan: PlanningResult): void {
 		console.log("[PlanningService] Registering tasks from plan:", plan);
 
