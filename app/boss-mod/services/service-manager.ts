@@ -18,6 +18,7 @@ interface ServiceManagerEvents {
 	initialized: void;
 	error: Error;
 	taskUpdated: Task;
+	taskAdded: Task;
 	taskCompleted: Task;
 	taskFailed: { task: Task; error: Error };
 	planCompleted: void;
@@ -97,7 +98,7 @@ export class ServiceManager extends EventEmitter {
 	private setupEventListeners(): void {
 		// TaskManager 事件
 		this.taskManager.on("taskAdded", (task: Task) => {
-			this.emit("taskUpdated", task);
+			this.emit("taskAdded", task);
 			this.updateServiceStatus("taskManager", true);
 		});
 
@@ -237,7 +238,7 @@ export class ServiceManager extends EventEmitter {
 			await this.initializeMemoryService();
 			await this.initializeTaskManager();
 			await this.initializeExecutionAgent();
-			await this.initializeTaskQueue();
+			// await this.initializeTaskQueue();
 			await this.initializePlanningService();
 
 			this.isInitialized = true;
@@ -289,7 +290,7 @@ export class ServiceManager extends EventEmitter {
 	private async initializeTaskQueue(): Promise<void> {
 		try {
 			// 恢复队列状态
-			const queueState = await this.storage.getState("taskQueue");
+			const queueState = await this.storage.getState("task-queue");
 			if (queueState) {
 				this.taskQueue.restoreState?.(queueState as TaskQueueState);
 			}

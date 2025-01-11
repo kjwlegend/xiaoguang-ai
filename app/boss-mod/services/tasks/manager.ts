@@ -40,21 +40,29 @@ export class TaskManager extends EventEmitter {
 
 	// 添加任务
 	addTask(task: Task): void {
-		console.log(`[TaskManager] Adding task:`, task);
+		// 使用 debug 级别的日志记录详细信息
+		console.debug(`[TaskManager] Validating task:`, task);
 
-		// 确保任务有有效的 ID
+		// 详细的字段验证日志
 		if (!task.id) {
 			console.error("[TaskManager] Task has no ID:", task);
 			throw new Error("Task must have an ID");
 		}
 
+		if (!task.title) {
+			console.error("[TaskManager] Task has no title:", task);
+			throw new Error("Task must have a title");
+		}
+
+		if (!task.description) {
+			console.error("[TaskManager] Task has no description:", task);
+			throw new Error("Task must have a description");
+		}
+
 		// 检查任务是否已存在
 		const existingTask = this.tasks.get(task.id);
 		if (existingTask) {
-			console.log(
-				`[TaskManager] Task ${task.id} already exists, updating:`,
-				existingTask,
-			);
+			console.log(`[TaskManager] Task ${task.id} already exists, updating`);
 		}
 
 		// 存储任务
@@ -68,6 +76,8 @@ export class TaskManager extends EventEmitter {
 			throw new Error(`Failed to add task ${task.id}`);
 		}
 
+		// 只在成功时输出简洁的确认信息
+		console.log(`[TaskManager] Successfully added/updated task ${task.id}`);
 		this.emit("taskAdded", addedTask);
 	}
 

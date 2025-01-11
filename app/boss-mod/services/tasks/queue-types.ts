@@ -1,8 +1,8 @@
 import type { BaseTask, TaskStatus } from "../../types";
-
+import { Task } from "./types";
 export interface TaskQueue {
 	// 队列操作
-	enqueue(task: BaseTask): void;
+	enqueueTask(task: Task): void;
 	dequeue(): BaseTask | undefined;
 	peek(): BaseTask | undefined;
 

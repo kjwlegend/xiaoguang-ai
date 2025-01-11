@@ -132,19 +132,31 @@ export class PlanningService extends EventEmitter {
 	}
 
 	// 注册任务到任务管理器
-	// TODO BUG;
 	private registerTasks(plan: PlanningResult): void {
-		console.log("[PlanningService] Registering tasks from plan:", plan);
+		console.log("[PlanningService] Starting to register tasks from plan");
 
 		plan.taskGroups.forEach((group) => {
 			group.tasks.forEach((task) => {
+				// 确保所有必要字段都存在
 				const convertedTask: Task = {
-					...task,
+					id: task.id,
+					title: task.title,
+					description: task.description,
+					type: task.type,
+					status: task.status || "pending",
+					dependencies: task.dependencies || [],
+					metadata: task.metadata || {},
 					groupId: group.id,
-					status: task.status as TaskStatus,
+					subTasks: task.subTasks || [],
 				};
 
 				try {
+					// 验证转换后的任务
+					if (!this.validateTask(convertedTask)) {
+						throw new Error(`Invalid task data for ${task.id}`);
+					}
+
+					// 移除这里的日志，因为 TaskManager.addTask 已经有详细日志
 					this.taskManager.addTask(convertedTask);
 				} catch (error) {
 					console.error(
@@ -154,6 +166,22 @@ export class PlanningService extends EventEmitter {
 				}
 			});
 		});
+
+		// 添加总结日志
+		console.log("[PlanningService] Completed registering tasks");
+	}
+
+	// 添加任务验证方法
+	private validateTask(task: Task): boolean {
+		return (
+			!!task.id &&
+			!!task.title &&
+			!!task.description &&
+			!!task.type &&
+			!!task.status &&
+			Array.isArray(task.dependencies) &&
+			!!task.groupId
+		);
 	}
 
 	// 批准任务 - 公共方法
@@ -225,7 +253,7 @@ export class PlanningService extends EventEmitter {
 		}
 
 		try {
-			// 找到所有依赖此任务的任务
+			// 找到所有依赖此任务的任���
 			const dependentTasks = this.findDependentTasks(taskId);
 			console.log(`[PlanningService] Found dependent tasks:`, dependentTasks);
 

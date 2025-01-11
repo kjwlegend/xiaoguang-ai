@@ -41,8 +41,8 @@ export class TaskQueueService extends EventEmitter {
 		private executionAgent: ExecutionAgent,
 	) {
 		super();
-		this.setupEventListeners();
 		this.loadState().catch(console.error);
+		this.setupEventListeners();
 		this.status = "paused";
 	}
 
@@ -50,17 +50,43 @@ export class TaskQueueService extends EventEmitter {
 		// 监听 TaskManager 的事件
 		this.taskManager.on("taskAdded", (task: Task) => {
 			// 当任务被添加到 TaskManager 时，检查是否需要加入队列
+			console.log("[TaskQueue] Task queue listener triggered:", task);
 			this.enqueueTask(task);
 		});
 
 		this.taskManager.on("taskUpdated", (task: Task) => {
 			// 当任务状态更新时，更新队列中的任务
-			console.log("[TaskQueue] Task updated:", task);
-			console.log("[TaskQueue] Queue:", this.queue);
+			console.log("[TaskQueue] Task queue test", this.queue);
+			console.log("[TaskQueue] Task update event received:", task);
+			console.log("[TaskQueue] Current queue state:", {
+				queueLength: this.queue.length,
+			});
+
 			const queuedTask = this.queue.find((t) => t.id === task.id);
+			console.log("[TaskQueue] Found queued task:", queuedTask);
+
 			if (queuedTask) {
+				console.log("[TaskQueue] Updating existing task:", {
+					oldStatus: queuedTask.status,
+					newStatus: task.status,
+					taskId: task.id,
+				});
 				queuedTask.status = task.status;
 				this.updateTaskCollections(queuedTask);
+				console.log("[TaskQueue] Task collections updated for task:", task.id);
+			} else {
+				console.log(
+					"[TaskQueue] Task not found in queue, enqueueing new task:",
+					{
+						taskId: task.id,
+						status: task.status,
+					},
+				);
+				this.enqueueTask(task);
+				console.log("[TaskQueue] Updated queue state:", {
+					queueLength: this.queue.length,
+					lastTask: this.queue[this.queue.length - 1],
+				});
 			}
 		});
 
@@ -101,7 +127,8 @@ export class TaskQueueService extends EventEmitter {
 				endTime: undefined,
 				attempts: 0,
 			};
-			this.queue.push(queuedTask);
+			// this.queue.push(queuedTask);
+			this.enqueueTask(queuedTask);
 			this.updateTaskCollections(queuedTask);
 		});
 
@@ -116,6 +143,7 @@ export class TaskQueueService extends EventEmitter {
 	// 修改 enqueueTask 方法
 	enqueueTask(task: Task): void {
 		// 检查任务是否已在队列中
+		console.log("[TaskQueue] Enqueuing task:", task);
 		if (this.isTaskQueued(task.id)) {
 			console.log(`[TaskQueue] Task ${task.id} already queued, skipping`);
 			return;
@@ -128,27 +156,6 @@ export class TaskQueueService extends EventEmitter {
 			endTime: undefined,
 			attempts: 0,
 		};
-
-		// // 检查依赖关系
-		// const dependencies = this.taskManager
-		// 	.getAllTasks()
-		// 	.filter((t) => task.dependencies.includes(t.id));
-
-		// console.log("[TaskQueue] Dependencies:", dependencies);
-
-		// const missingDependencies = task.dependencies.filter(
-		// 	(depId) =>
-		// 		!dependencies.some((d) => d.id === depId && d.status === "completed"),
-		// );
-
-		// console.log("[TaskQueue] Missing dependencies:", missingDependencies);
-
-		// if (missingDependencies.length > 0) {
-		// 	console.log(
-		// 		`[TaskQueue] Task ${task.id} has pending dependencies: ${missingDependencies.join(", ")}`,
-		// 	);
-		// 	return;
-		// }
 
 		console.log("[TaskQueue] Adding task to queue:", queuedTask);
 
