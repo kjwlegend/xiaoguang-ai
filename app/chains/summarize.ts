@@ -33,17 +33,14 @@ export async function summarizeTitle(
 		? chatStoreState.selectSessionById(_session.id)
 		: chatStoreState.selectCurrentSession();
 
-	if (!session) {
+	if (!session || session.topic !== DEFAULT_TOPIC) {
 		return null;
 	}
 
 	const messages = session.messages;
 	const SUMMARIZE_MIN_LEN = 200;
 
-	if (
-		(session.topic === DEFAULT_TOPIC || session.topic === "闲聊") &&
-		countMessages(messages) >= SUMMARIZE_MIN_LEN
-	) {
+	if (countMessages(messages) >= SUMMARIZE_MIN_LEN) {
 		const topicMessages: RequestMessage[] = messages.map((msg) => ({
 			role: msg.role,
 			content: getMessageTextContent(msg),
