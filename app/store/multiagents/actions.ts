@@ -256,7 +256,15 @@ export const createMultiAgentActions = (
 							}
 						});
 
-						const updatedMessages = Array.from(existingMessagesMap.values());
+						// Sort messages by lastUpdateTime in ascending order
+						const updatedMessages = Array.from(
+							existingMessagesMap.values(),
+						).sort((a, b) => {
+							const timeA = new Date(a.date).getTime();
+							const timeB = new Date(b.date).getTime();
+							return timeA - timeB;
+						});
+
 						console.log("[Messages Count]", {
 							total: updatedMessages.length,
 							new: newMessages.length,

@@ -1,5 +1,11 @@
 "use client";
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, {
+	useState,
+	useRef,
+	useEffect,
+	useCallback,
+	useMemo,
+} from "react";
 import { MultiAgentMessageList } from "./messageList";
 import styles from "@/app/(chat-pages)/chats/chat/chats.module.scss";
 import { useMultipleAgentStore } from "@/app/store/multiagents/index";
@@ -7,17 +13,13 @@ import { MultiAgentChatMessage } from "@/app/store/multiagents/types";
 import { CHAT_PAGE_SIZE } from "@/app/constant";
 
 export function MultiAgentChatbody() {
-	const multiAgentStore = useMultipleAgentStore.getState();
-
-	const currentSessionId = multiAgentStore.currentConversationId;
-	const session = multiAgentStore.currentSession();
-
-	const messages = multiAgentStore.getCurrentMessages();
+	const { currentSession, getCurrentMessages } = useMultipleAgentStore();
+	const messages = getCurrentMessages();
+	const session = currentSession();
 
 	const [displayMessages, setDisplayMessages] = useState<
 		MultiAgentChatMessage[]
 	>(messages ?? []);
-
 	const [isLoading, setIsLoading] = useState(false);
 	const [hasNextPage, setHasNextPage] = useState(true);
 
@@ -25,7 +27,6 @@ export function MultiAgentChatbody() {
 	const [autoScroll, setAutoScroll] = useState(true);
 	const mounted = useRef(true);
 
-	// 组件卸载时清理
 	useEffect(() => {
 		mounted.current = true;
 		return () => {
@@ -33,7 +34,7 @@ export function MultiAgentChatbody() {
 		};
 	}, []);
 
-	// 处理 session 变化和初始化
+	// 初始化和会话切换时的处理
 	useEffect(() => {
 		if (!mounted.current) return;
 
@@ -52,80 +53,59 @@ export function MultiAgentChatbody() {
 			setDisplayMessages([]);
 			setHasNextPage(false);
 		}
-	}, [session]);
+	}, [session?.id]); // 只在会话ID改变时触发
 
-	// 处理新消息更新
+	// 消息更新处理
 	useEffect(() => {
-		if (session?.messages && messages) {
-			const totalMessages = messages.length;
-			const displayedCount = displayMessages.length;
+		if (!session?.messages?.length || !messages?.length) return;
 
-			if (totalMessages > displayedCount) {
-				const newMessages = messages.slice(displayedCount);
-				setDisplayMessages((prevMessages) => {
-					const uniqueNewMessages = newMessages.filter(
-						(msg) => !prevMessages.some((prevMsg) => prevMsg.id === msg.id),
-					);
-					return [...prevMessages, ...uniqueNewMessages];
-				});
-			}
+		const lastDisplayMessage = displayMessages[displayMessages.length - 1];
+		const lastActualMessage = messages[messages.length - 1];
+
+		// 只有当最新消息不同时才更新
+		if (lastDisplayMessage?.id !== lastActualMessage?.id) {
+			setDisplayMessages(
+				messages.slice(-Math.max(displayMessages.length, CHAT_PAGE_SIZE)),
+			);
 		}
-	}, [messages]);
+	}, [messages?.length]); // 只在消息数量改变时触发
 
-	// 处理滚动事件
 	const handleScroll = useCallback(() => {
 		if (chatBodyRef.current) {
 			const { scrollTop, scrollHeight, clientHeight } = chatBodyRef.current;
-			// 当滚动到顶部时加载更多消息
 			if (scrollTop === 0 && hasNextPage) {
 				loadMoreMessages();
 			}
-			// 检查是否滚动到底部
 			setAutoScroll(scrollHeight - scrollTop === clientHeight);
 		}
 	}, [hasNextPage]);
 
-	// 加载更多消息
 	const loadMoreMessages = useCallback(() => {
-		if (session && hasNextPage) {
-			setIsLoading(true);
+		if (!session?.messages?.length || !hasNextPage) return;
+
+		setIsLoading(true);
+		try {
 			const currentLength = displayMessages.length;
 			const newMessages = session.messages.slice(
 				Math.max(0, session.messages.length - currentLength - CHAT_PAGE_SIZE),
 				session.messages.length - currentLength,
 			);
+
 			setDisplayMessages((prevMessages) => {
 				const uniqueMessages = newMessages.filter(
 					(msg) => !prevMessages.some((prevMsg) => prevMsg.id === msg.id),
 				);
 				return [...uniqueMessages, ...prevMessages];
 			});
+
 			setHasNextPage(
 				session.messages.length > currentLength + newMessages.length,
 			);
+		} finally {
 			setIsLoading(false);
 		}
-	}, [session, displayMessages, hasNextPage]);
+	}, [session?.messages?.length, displayMessages.length, hasNextPage]);
 
-	// 监听新消息
-	useEffect(() => {
-		if (session?.messages) {
-			const totalMessages = session.messages.length;
-			const displayedCount = displayMessages.length;
-
-			if (totalMessages > displayedCount) {
-				const newMessages = session.messages.slice(displayedCount);
-				setDisplayMessages((prevMessages) => {
-					const uniqueNewMessages = newMessages.filter(
-						(msg) => !prevMessages.some((prevMsg) => prevMsg.id === msg.id),
-					);
-					return [...prevMessages, ...uniqueNewMessages];
-				});
-			}
-		}
-	}, [session?.messages]);
-
-	// 自动滚动到底部
 	useEffect(() => {
 		if (autoScroll && chatBodyRef.current) {
 			chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
