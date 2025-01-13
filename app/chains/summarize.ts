@@ -38,7 +38,7 @@ export async function summarizeTitle(
 	}
 
 	const messages = session.messages;
-	const SUMMARIZE_MIN_LEN = 200;
+	const SUMMARIZE_MIN_LEN = 100;
 
 	if (countMessages(messages) >= SUMMARIZE_MIN_LEN) {
 		const topicMessages: RequestMessage[] = messages.map((msg) => ({
