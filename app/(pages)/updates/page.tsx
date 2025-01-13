@@ -1207,6 +1207,19 @@ const items = [
 		),
 		className: "fade-in-element",
 	},
+	{
+		label: "2025-01-13",
+		color: "green",
+		children: (
+			<>
+				发布 V3.2.2 版本, 小光说:
+				<ul>
+					<li>修复多人对话模式下消息加载问题</li>
+				</ul>
+			</>
+		),
+		className: "fade-in-element",
+	},
 ];
 
 const Log = () => {
