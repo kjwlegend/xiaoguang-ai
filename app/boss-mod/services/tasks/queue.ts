@@ -21,6 +21,7 @@ export interface TaskQueueState {
 	status: "idle" | "processing" | "paused";
 	currentTask: QueuedTask | null;
 	pendingTasks: QueuedTask[];
+	approvedTasks: QueuedTask[];
 	processingTasks: QueuedTask[];
 	completedTasks: QueuedTask[];
 	failedTasks: QueuedTask[];
@@ -31,6 +32,7 @@ export class TaskQueueService extends EventEmitter {
 	private status: "idle" | "processing" | "paused" = "paused";
 	private currentTask: QueuedTask | null = null;
 	private pendingTasks: QueuedTask[] = [];
+	private approvedTasks: QueuedTask[] = [];
 	private processingTasks: QueuedTask[] = [];
 	private completedTasks: QueuedTask[] = [];
 	private failedTasks: QueuedTask[] = [];
@@ -56,44 +58,23 @@ export class TaskQueueService extends EventEmitter {
 
 		this.taskManager.on("taskUpdated", (task: Task) => {
 			// 当任务状态更新时，更新队列中的任务
-			console.log("[TaskQueue] Task queue test", this.queue);
 			console.log("[TaskQueue] Task update event received:", task);
-			console.log("[TaskQueue] Current queue state:", {
-				queueLength: this.queue.length,
-			});
 
 			const queuedTask = this.queue.find((t) => t.id === task.id);
 			console.log("[TaskQueue] Found queued task:", queuedTask);
 
 			if (queuedTask) {
-				console.log("[TaskQueue] Updating existing task:", {
-					oldStatus: queuedTask.status,
-					newStatus: task.status,
-					taskId: task.id,
-				});
 				queuedTask.status = task.status;
 				this.updateTaskCollections(queuedTask);
-				console.log("[TaskQueue] Task collections updated for task:", task.id);
 			} else {
-				console.log(
-					"[TaskQueue] Task not found in queue, enqueueing new task:",
-					{
-						taskId: task.id,
-						status: task.status,
-					},
-				);
 				this.enqueueTask(task);
-				console.log("[TaskQueue] Updated queue state:", {
-					queueLength: this.queue.length,
-					lastTask: this.queue[this.queue.length - 1],
-				});
+			}
+
+			if (this.status === "idle") {
+				console.log("[TaskQueue] Queue is idle, processing new approved task");
+				this.processNextTask();
 			}
 		});
-
-		// this.taskManager.on("tasksRestored", () => {
-		// 	// 当 TaskManager 恢复状态时，重新同步队列
-		// 	this.syncWithTaskManager();
-		// });
 
 		// 保留原有的监听器
 		this.taskManager.on("taskCompleted", (task: Task) => {
@@ -115,6 +96,7 @@ export class TaskQueueService extends EventEmitter {
 		this.queue = [];
 		this.pendingTasks = [];
 		this.processingTasks = [];
+		this.approvedTasks = [];
 		this.completedTasks = [];
 		this.failedTasks = [];
 
@@ -122,13 +104,14 @@ export class TaskQueueService extends EventEmitter {
 		executableTasks.forEach((task) => {
 			const queuedTask: QueuedTask = {
 				...task,
-				status: "pending",
+				status: task.status === "approved" ? "approved" : "pending",
 				startTime: undefined,
 				endTime: undefined,
 				attempts: 0,
 			};
 			// this.queue.push(queuedTask);
 			this.enqueueTask(queuedTask);
+			this.approvedTasks.push(queuedTask);
 			this.updateTaskCollections(queuedTask);
 		});
 
@@ -151,7 +134,7 @@ export class TaskQueueService extends EventEmitter {
 
 		const queuedTask: QueuedTask = {
 			...task,
-			status: "pending",
+			status: task.status === "approved" ? "approved" : "pending",
 			startTime: undefined,
 			endTime: undefined,
 			attempts: 0,
@@ -176,33 +159,38 @@ export class TaskQueueService extends EventEmitter {
 		}
 	}
 
-	// 处理下一个任务
+	// 修改 processNextTask 方法，添加更多日志和状态检查
 	async processNextTask(): Promise<void> {
+		console.log("[TaskQueue] processNextTask called", {
+			status: this.status,
+			approvedTasksCount: this.approvedTasks.length,
+			queueLength: this.queue.length,
+		});
+
 		if (this.status === "paused" || this.status === "processing") {
 			console.log("[TaskQueue] Queue is paused or processing, skipping");
 			return;
 		}
 
-		console.log("[TaskQueue] Processing next task");
-
-		// 使用 getNextExecutableTask 替代简单的查找
+		// 获取下一个可执行任务
 		const nextTask = this.getNextExecutableTask();
+		console.log("[TaskQueue] Next executable task:", nextTask?.id);
 
 		if (!nextTask) {
-			// 检查是否还有待处理的任务
-			const hasPendingTasks = this.queue.some(
-				(task) => task.status === "pending",
-			);
+			const pendingCount = this.pendingTasks.length;
+			const approvedCount = this.approvedTasks.length;
+			console.log("[TaskQueue] No executable tasks found", {
+				pendingCount,
+				approvedCount,
+			});
 
-			if (!hasPendingTasks) {
-				console.log("[TaskQueue] No pending tasks found");
-				this.status = "idle";
+			// 修改：即使没有找到可执行任务，也要保持 idle 状态以便后续任务可以执行
+			this.status = "idle";
+
+			// 如果确实没有任何任务才触发 queueEmpty
+			if (pendingCount === 0 && approvedCount === 0) {
+				console.log("[TaskQueue] Queue is completely empty");
 				this.emit("queueEmpty");
-			} else {
-				console.log(
-					"[TaskQueue] Has pending tasks but waiting for dependencies",
-				);
-				this.status = "idle";
 			}
 			return;
 		}
@@ -249,51 +237,74 @@ export class TaskQueueService extends EventEmitter {
 		} finally {
 			this.currentTask = null;
 			this.status = "idle";
-			console.log(
-				"[TaskQueue] Task processing completed, checking for next task",
-			);
-			this.processNextTask();
+
+			// 修改：添加延迟检查，确保状态更新后再处理下一个任务
+			setTimeout(() => {
+				console.log("[TaskQueue] Checking for next task after delay");
+				if (this.status === "idle") {
+					this.processNextTask();
+				}
+			}, 100);
 		}
 	}
 
-	// 优化 getNextExecutableTask 方法
+	// 修改 getNextExecutableTask 方法，添加更详细的日志
 	private getNextExecutableTask(): QueuedTask | null {
-		return (
-			this.queue.find((task) => {
-				// 检查任务状态
-				if (task.status !== "pending") return false;
+		console.log("[TaskQueue] Getting next executable task", {
+			approvedTasksCount: this.approvedTasks.length,
+		});
 
-				// 检查重试次数
-				if (task.attempts && task.attempts >= 3) return false;
+		const executableTask = this.approvedTasks.find((task) => {
+			// 检查任务状态
+			if (task.status !== "approved") {
+				console.log(
+					`[TaskQueue] Task ${task.id} status is not approved: ${task.status}`,
+				);
+				return false;
+			}
 
-				// 检查所有依赖是否已完成
-				const areDependenciesMet = task.dependencies.every((depId) => {
-					const prefixedDepId = depId.startsWith("T-") ? depId : `T-${depId}`;
-					const dependencyTask = this.queue.find(
-						(t) => t.id === depId || t.id === prefixedDepId,
+			// 检查重试次数
+			if (task.attempts && task.attempts >= 3) {
+				console.log(`[TaskQueue] Task ${task.id} has exceeded retry limit`);
+				return false;
+			}
+
+			// 检查依赖
+			const areDependenciesMet = task.dependencies.every((depId) => {
+				const prefixedDepId = depId.startsWith("T-") ? depId : `T-${depId}`;
+				const dependencyTask = this.queue.find(
+					(t) => t.id === depId || t.id === prefixedDepId,
+				);
+
+				if (!dependencyTask) {
+					console.log(
+						`[TaskQueue] Dependency ${depId} not found for task ${task.id}`,
 					);
+					return false;
+				}
 
-					// 如果找不到依赖任务，记录警告
-					if (!dependencyTask) {
-						console.warn(
-							`[TaskQueue] Dependency ${depId} not found for task ${task.id}`,
-						);
-						return false;
-					}
+				const isDependencyCompleted = dependencyTask.status === "completed";
+				console.log(
+					`[TaskQueue] Dependency ${depId} status: ${dependencyTask.status}`,
+				);
+				return isDependencyCompleted;
+			});
 
-					return dependencyTask.status === "completed";
-				});
+			console.log(
+				`[TaskQueue] Task ${task.id} dependencies met: ${areDependenciesMet}`,
+			);
+			return areDependenciesMet;
+		});
 
-				return areDependenciesMet;
-			}) || null
-		);
+		console.log("[TaskQueue] Found executable task:", executableTask?.id);
+		return executableTask || null;
 	}
 
 	// 新增：检查依赖于定任务的其他任务
 	private checkDependentTasks(completedTaskId: string): void {
 		console.log(`[TaskQueue] Checking tasks dependent on ${completedTaskId}`);
 
-		const dependentTasks = this.queue.filter(
+		const dependentTasks = this.approvedTasks.filter(
 			(task) =>
 				task.status === "pending" &&
 				task.dependencies.some((depId) => {
@@ -315,12 +326,12 @@ export class TaskQueueService extends EventEmitter {
 	public getDependencyStatus(
 		taskId: string,
 	): Array<{ id: string; status: TaskStatus }> {
-		const task = this.queue.find((t) => t.id === taskId);
+		const task = this.approvedTasks.find((t) => t.id === taskId);
 		if (!task) return [];
 
 		return task.dependencies.map((depId) => {
 			const prefixedDepId = depId.startsWith("T-") ? depId : `T-${depId}`;
-			const dependencyTask = this.queue.find(
+			const dependencyTask = this.approvedTasks.find(
 				(t) => t.id === depId || t.id === prefixedDepId,
 			);
 
@@ -426,6 +437,7 @@ export class TaskQueueService extends EventEmitter {
 		this.status = "paused";
 		this.currentTask = state.currentTask;
 		this.pendingTasks = state.pendingTasks;
+		this.approvedTasks = state.approvedTasks;
 		this.processingTasks = state.processingTasks;
 		this.completedTasks = state.completedTasks;
 		this.failedTasks = state.failedTasks;
@@ -440,6 +452,7 @@ export class TaskQueueService extends EventEmitter {
 			status: this.status,
 			currentTask: this.currentTask,
 			pendingTasks: this.pendingTasks,
+			approvedTasks: this.approvedTasks,
 			processingTasks: this.processingTasks,
 			completedTasks: this.completedTasks,
 			failedTasks: this.failedTasks,
@@ -458,6 +471,7 @@ export class TaskQueueService extends EventEmitter {
 		this.processingTasks = this.processingTasks.filter((t) => t.id !== task.id);
 		this.completedTasks = this.completedTasks.filter((t) => t.id !== task.id);
 		this.failedTasks = this.failedTasks.filter((t) => t.id !== task.id);
+		this.approvedTasks = this.approvedTasks.filter((t) => t.id !== task.id);
 
 		// 根据任务状态添加到对应集合
 		switch (task.status) {
@@ -472,6 +486,9 @@ export class TaskQueueService extends EventEmitter {
 				break;
 			case "failed":
 				this.failedTasks.push(task);
+				break;
+			case "approved":
+				this.approvedTasks.push(task);
 				break;
 		}
 

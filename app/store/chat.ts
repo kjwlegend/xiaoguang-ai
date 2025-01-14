@@ -18,7 +18,6 @@ import {
 	handleChatCallbacks,
 	createChatDataAndFetchId,
 } from "../services/chatService";
-import { midjourneyOnUserInput } from "../services/midjourneyService";
 // import { DEFAULT_TOPIC, BOT_HELLO } from "./constant";
 
 import { createPersistStore } from "../utils/store";

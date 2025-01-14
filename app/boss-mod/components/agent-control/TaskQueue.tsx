@@ -99,7 +99,6 @@ function TaskGroupNode({ group, onTaskClick }: TaskGroupNodeProps) {
 												{task.metadata.estimatedTime && (
 													<span>{task.metadata.estimatedTime}</span>
 												)}
-												{task.priority && <span>P{task.priority}</span>}
 											</div>
 										)}
 									</div>

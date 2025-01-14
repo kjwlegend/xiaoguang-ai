@@ -197,7 +197,10 @@ export class TaskManager extends EventEmitter {
 			console.log(`[TaskManager] Task ${taskId} not found`);
 			return false;
 		}
-		const isApproved = task.status !== "pending" && task.status !== "rejected";
+		const isApproved =
+			task.status !== "pending" &&
+			task.status !== "rejected" &&
+			task.status !== "processing";
 		return isApproved;
 	}
 
