@@ -1,4 +1,5 @@
 import { ActionStep } from "../../types";
+import { ReflectionResult } from "./types";
 
 interface AnalysisResult {
 	plan: ActionStep[];
@@ -78,27 +79,6 @@ export function parseAnalysisResponse(content: string): AnalysisResult {
 			`Failed to parse analysis response: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
-}
-
-interface ReflectionResult {
-	success: boolean;
-	quality: {
-		score: number;
-		strengths: string[];
-		weaknesses: string[];
-	};
-	improvements: Array<{
-		type: "process" | "output" | "efficiency";
-		description: string;
-		priority: "high" | "medium" | "low";
-	}>;
-	learnings: Array<{
-		concept: string;
-		context: string;
-		importance: number;
-	}>;
-	needsReplanning: boolean;
-	replanningReason?: string;
 }
 
 export function parseReflectionResponse(content: string): ReflectionResult {

@@ -3,18 +3,23 @@ import { type Task } from "../tasks/types";
 import {
 	type ExecutionContext,
 	type ExecutionResult,
-	type ExecutionEvent,
 	type ExecutionEventMap,
+	type ExecutionEvent,
 } from "./types";
+
+import { TaskStatus } from "../tasks/types";
+
 import { TaskManager } from "../tasks/manager";
 import { MemoryService } from "../memory/types";
-import { LLMService } from "../llm/types";
+import { LLMService } from "@/app/services/llm/types";
 import { OutputService } from "../output/types";
 import { ExecutionAnalyzer } from "./execution-analyzer";
 import { ExecutionExecutor } from "./execution-executor";
 import { ExecutionMemoryManager } from "./execution-memory-manager";
 import { ExecutionOutputManager } from "./execution-output-manager";
 import { workspaceManager } from "../workspace/manager";
+import { BaseTask } from "../../types";
+import { ToolExecutor } from "./types";
 
 export class ExecutionAgent extends EventEmitter {
 	private context: ExecutionContext | null = null;
@@ -28,10 +33,11 @@ export class ExecutionAgent extends EventEmitter {
 		private llmService: LLMService,
 		private taskManager: TaskManager,
 		private outputService: OutputService,
+		private toolExecutor: ToolExecutor,
 	) {
 		super();
 		this.analyzer = new ExecutionAnalyzer(llmService, memoryService);
-		this.executor = new ExecutionExecutor(llmService);
+		this.executor = new ExecutionExecutor(llmService, this.toolExecutor);
 		this.memoryManager = new ExecutionMemoryManager(memoryService);
 		this.outputManager = new ExecutionOutputManager(outputService);
 	}
@@ -46,18 +52,24 @@ export class ExecutionAgent extends EventEmitter {
 
 	private setupEventListeners(): void {
 		// 监听任务状态变化
-		this.taskManager.on("taskUpdated", (task) => {
+		this.taskManager.on("task:updated", (task) => {
 			if (this.context?.task.id === task.id) {
 				this.handleTaskUpdate(task);
 			}
 		});
 
 		// 监听执行器事件
-		this.executor.on("step:started", (data) => this.emit("step:started", data));
-		this.executor.on("step:completed", (data) =>
-			this.emit("step:completed", data),
-		);
-		this.executor.on("step:failed", (data) => this.emit("step:failed", data));
+		this.executor.on("step:started", (data) => {
+			this.emit("step:started", data);
+		});
+
+		this.executor.on("step:completed", (data) => {
+			this.emit("step:completed", data);
+		});
+
+		this.executor.on("step:failed", (data) => {
+			this.emit("step:failed", data);
+		});
 	}
 
 	private async handleTaskUpdate(task: Task): Promise<void> {
@@ -66,24 +78,45 @@ export class ExecutionAgent extends EventEmitter {
 		console.log("[ExecutionAgent] Handling task update:", task.id);
 		this.context.task = task;
 
-		switch (task.status) {
-			case "paused":
-				this.context.state.status = "paused";
-				this.emit("paused", { reason: "Task paused" });
-				break;
+		// 根据任务状态更新执行上下文
+		switch (task.status as TaskStatus) {
 			case "failed":
 				this.context.state.status = "failed";
-				this.emit("failed", { error: new Error("Task failed") });
+				this.emit("execution:failed", {
+					taskId: task.id,
+					error: new Error("Task execution failed"),
+					metadata: {
+						timestamp: Date.now(),
+						context: this.context.state,
+					},
+				});
 				break;
+
 			case "completed":
 				this.context.state.status = "completed";
-				this.emit("completed", { results: this.context.state.results });
+				this.emit("execution:completed", {
+					taskId: task.id,
+					metadata: {
+						duration: Date.now() - this.context.state.startTime!,
+						results: this.context.state.results,
+					},
+				});
 				break;
 		}
 	}
 
 	async execute(task: Task): Promise<ExecutionResult> {
 		try {
+			// 发送开始执行事件
+			this.emit("execution:started", {
+				taskId: task.id,
+				metadata: {
+					startTime: Date.now(),
+					attempts: 1,
+					retryCount: 0,
+				},
+			});
+
 			// 1. 初始化执行上下文
 			this.context = await this.initializeContext(task);
 
@@ -108,8 +141,9 @@ export class ExecutionAgent extends EventEmitter {
 			await this.memoryManager.storeExecutionMemory(reflection, this.context);
 
 			// 6. 生成最终输出
-			const result = {
+			const result: ExecutionResult = {
 				success: reflection.success,
+				task: this.context.task,
 				output: this.context.state.results,
 				steps: analysis.plan,
 				metrics: this.calculateMetrics(this.context),
@@ -124,6 +158,16 @@ export class ExecutionAgent extends EventEmitter {
 			if (this.context) {
 				this.context.state.status = "failed";
 				this.context.state.error = error as Error;
+
+				// 发送执行失败事件
+				this.emit("execution:failed", {
+					taskId: task.id,
+					error: error as Error,
+					metadata: {
+						duration: Date.now() - this.context.state.startTime!,
+						lastError: error instanceof Error ? error.message : String(error),
+					},
+				});
 			}
 			throw error;
 		}
@@ -131,7 +175,9 @@ export class ExecutionAgent extends EventEmitter {
 
 	private async initializeContext(task: Task): Promise<ExecutionContext> {
 		const state = await workspaceManager.getState();
-		const memory = await this.memoryService.findContextMemories(task);
+		const memory = await this.memoryService.findContextMemories(
+			task as BaseTask,
+		);
 
 		return {
 			task,
@@ -141,7 +187,7 @@ export class ExecutionAgent extends EventEmitter {
 			memory: memory || [],
 			tools: {},
 			state: {
-				status: "pending",
+				status: "ready",
 				step: 0,
 				results: [],
 				startTime: Date.now(),
@@ -160,6 +206,14 @@ export class ExecutionAgent extends EventEmitter {
 				),
 			),
 			memoryAccessed: context.memory.length,
+			stepMetrics: context.state.results.map((r) => ({
+				stepId: r.stepId,
+				type: r.type,
+				duration: r.duration,
+				toolCalls: r.toolCalls,
+				memoryAccesses: r.memoryAccesses,
+				success: r.success,
+			})),
 		};
 	}
 
@@ -173,16 +227,16 @@ export class ExecutionAgent extends EventEmitter {
 
 	// Public control methods
 	pause(reason?: string): void {
-		if (this.context?.state.status === "running") {
+		if (this.context?.state.status === "executing") {
 			this.context.state.status = "paused";
-			this.emit("pause", { reason });
+			this.emit("execution:paused", { reason });
 		}
 	}
 
 	resume(): void {
 		if (this.context?.state.status === "paused") {
-			this.context.state.status = "running";
-			this.emit("resume");
+			this.context.state.status = "executing";
+			this.emit("execution:started");
 		}
 	}
 

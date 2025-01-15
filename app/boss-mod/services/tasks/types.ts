@@ -6,8 +6,13 @@ export type TaskStatus =
 	| "pending" // 等待依赖
 	| "ready" // 依赖满足，可执行
 	| "executing" // 执行中
+	| "paused" // 暂停
 	| "completed" // 执行完成
-	| "failed"; // 执行失败
+	| "failed" // 执行失败
+	| "rejected"; // 被拒绝
+
+export type TaskType = "task" | "task_group";
+export type TaskPriority = 1 | 2 | 3 | 4 | 5;
 
 // 任务元数据
 export interface TaskMetadata {

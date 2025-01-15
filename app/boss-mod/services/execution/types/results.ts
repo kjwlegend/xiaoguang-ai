@@ -1,4 +1,4 @@
-import { ExecutionTask, ActionStep, Tool, TaskMemory } from "../types";
+import { ExecutionTask, ActionStep } from "../types";
 
 // 执行结果接口
 export interface ExecutionResult {
@@ -16,8 +16,6 @@ export interface ExecutionMetrics {
 	toolsUsed: string[];
 	memoryAccessed: number;
 	stepMetrics: StepMetrics[];
-	resourceUsage: ResourceMetrics;
-	performance: PerformanceMetrics;
 }
 
 // 步骤指标接口
@@ -29,29 +27,6 @@ export interface StepMetrics {
 	memoryAccesses: number;
 	success: boolean;
 	error?: string;
-}
-
-// 资源使用指标
-export interface ResourceMetrics {
-	memoryUsage: number;
-	cpuTime: number;
-	networkCalls: number;
-	toolCalls: {
-		[toolId: string]: {
-			calls: number;
-			errors: number;
-			totalDuration: number;
-		};
-	};
-}
-
-// 性能指标
-export interface PerformanceMetrics {
-	averageStepDuration: number;
-	averageToolCallDuration: number;
-	successRate: number;
-	errorRate: number;
-	memoryUtilization: number;
 }
 
 // 工具执行结果
@@ -92,12 +67,18 @@ export interface ReflectionResult {
 		strengths: string[];
 		weaknesses: string[];
 	};
-	improvements: string[];
-	learnings: {
+	improvements: Array<
+		| {
+				[key: string]: string | number | boolean;
+		  }
+		| string
+	>;
+	learnings: Array<{
 		concept: string;
-		description: string;
-		applicability: string[];
-	}[];
-	metrics: ExecutionMetrics;
+		context: string;
+		importance: number;
+	}>;
+	needsReplanning: boolean;
+	replanningReason?: string;
 	summary?: string;
 }

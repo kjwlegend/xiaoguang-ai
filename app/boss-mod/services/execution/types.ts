@@ -1,8 +1,7 @@
-import { Task } from "../tasks/types";
+import { ExecutionMetadata, Task, TaskStatus } from "../tasks/types";
 import { Tool } from "../tools/types";
 import { TaskMemory } from "../memory/types";
 import { ToolExecutionResult } from "./types/results";
-
 // 基础类型
 export interface ExecutionContext {
 	task: ExecutionTask;
@@ -22,21 +21,8 @@ export interface ExecutionContext {
 }
 
 export interface ExecutionTask extends Task {
-	executionContext?: {
-		startTime?: number;
-		endTime?: number;
-		attempts: number;
-		toolsUsed: string[];
-		memoryAccessed: string[];
-	};
+	executionContext?: ExecutionMetadata;
 }
-
-export type TaskStatus =
-	| "pending"
-	| "running"
-	| "paused"
-	| "completed"
-	| "failed";
 
 // 分析相关类型
 export interface TaskAnalysisHistory {
@@ -51,25 +37,7 @@ export interface TaskAnalysisHistory {
 
 export interface ExecutionAnalysis {
 	plan: ActionStep[];
-	taskAnalysisHistory?: TaskAnalysisHistory;
-}
-
-export interface ExecutionReflection {
-	success: boolean;
-	quality: {
-		score: number;
-		strengths: string[];
-		weaknesses: string[];
-	};
-	improvements: string[];
-	learnings: {
-		concept: string;
-		description: string;
-		applicability: string[];
-	}[];
-	needsReplanning: boolean;
-	replanningReason?: string;
-	summary?: string;
+	// taskAnalysisHistory?: TaskAnalysisHistory;
 }
 
 // 工具和步骤相关类型
@@ -102,12 +70,6 @@ export interface CacheConfig {
 	toolSpecificTTL: Record<string, number>;
 	default: number;
 }
-
-// 从 events.ts 导出
-export * from "./types/events";
-
-// 从 results.ts 导出
-export * from "./types/results";
 
 // 验证相关类型
 export interface ValidationResult {
@@ -165,3 +127,31 @@ export interface MemoryStorageOptions {
 	tags?: string[];
 	metadata?: Record<string, any>;
 }
+
+export interface ExecutionEventMap {
+	"execution:started": {
+		taskId: string;
+		metadata: ExecutionMetadata;
+	};
+	"execution:completed": {
+		taskId: string;
+		metadata: ExecutionMetadata;
+	};
+	"execution:failed": {
+		taskId: string;
+		error: Error;
+		metadata: ExecutionMetadata;
+	};
+	"execution:paused": {
+		taskId: string;
+		reason: string;
+	};
+	"step:started": StepEvent;
+	"step:completed": StepEvent;
+	"step:failed": StepEvent & { error: Error };
+}
+
+// 从 events.ts 导出
+export * from "./types/events";
+// 从 results.ts 导出
+export * from "./types/results";

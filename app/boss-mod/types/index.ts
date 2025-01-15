@@ -1,19 +1,5 @@
 import { Tool } from "../services/tools/types";
-
-// 基础类型
-export type TaskStatus =
-	| "pending"
-	| "processing"
-	| "completed"
-	| "failed"
-	| "approved"
-	| "blocked"
-	| "rejected"
-	| "running"
-	| "paused"
-	| "blocked";
-export type TaskType = "task" | "task_group";
-export type TaskPriority = 1 | 2 | 3 | 4 | 5;
+import { TaskStatus, TaskType } from "../services/tasks/types";
 
 type Dependencies = string[];
 
