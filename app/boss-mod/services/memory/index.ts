@@ -4,14 +4,17 @@ import type {
 	MemoryQuery,
 	MemorySearchResult,
 	MemoryAnalytics,
-} from "../../types";
+} from "./types";
+
 import type { MemoryService, MemoryServiceEvents } from "./types";
 import { workspaceManager } from "../workspace/manager";
-import { BaseTask, ActionStep } from "../../types";
+import { BaseTask } from "../../types";
+import { ExecutionStep } from "../execution/types";
 import { VectorStoreService } from "../vector-store/types";
 import { EmbeddingService } from "../vector-store/types";
 import { InMemoryVectorStore } from "../vector-store/in-memory";
 import { APIEmbeddingService } from "../vector-store/api-embeddings";
+import { TaskType } from "../tasks/types";
 
 interface GeneralizedConcept {
 	concept: string;
@@ -45,7 +48,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 	private memories: Map<string, TaskMemory> = new Map();
 	private conceptIndex: Map<string, Set<string>> = new Map(); // concept -> memoryIds
 	private taskIndex: Map<string, Set<string>> = new Map(); // taskId -> memoryIds
-	private domainIndex: Map<string, Set<string>> = new Map(); // domain -> memoryIds
 	private vectorStore: VectorStoreService;
 	private embeddingService: EmbeddingService;
 
@@ -53,6 +55,9 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		super();
 		this.vectorStore = new InMemoryVectorStore();
 		this.embeddingService = new APIEmbeddingService();
+	}
+	consolidateMemories(domain: string): Promise<void> {
+		throw new Error("Method not implemented.");
 	}
 
 	on<E extends keyof MemoryServiceEvents>(
@@ -111,7 +116,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		this.memories.clear();
 		this.conceptIndex.clear();
 		this.taskIndex.clear();
-		this.domainIndex.clear();
 
 		console.log("[MemoryService] About to emit memoryCleared event");
 		this.emit("memoryCleared");
@@ -147,7 +151,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		const embedding = await this.generateMemoryEmbedding(fullMemory);
 		await this.vectorStore.addVector(fullMemory.id, embedding, {
 			type: fullMemory.type,
-			domain: fullMemory.taskContext.problemDomain,
 		});
 
 		// 触发事件
@@ -169,8 +172,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 			taskContext: {
 				taskId: memory.taskContext?.taskId || "",
 				taskGoal: memory.taskContext?.taskGoal || "",
-				taskType: memory.taskContext?.taskType || "",
-				problemDomain: memory.taskContext?.problemDomain || "",
+				taskType: memory.taskContext?.taskType || "task",
 				toolsUsed: memory.taskContext?.toolsUsed || [],
 			},
 			relationships: {
@@ -187,8 +189,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 				reflection: memory.metadata?.reflection && {
 					success: memory.metadata.reflection.success,
 					quality: memory.metadata.reflection.quality,
-					strengths: memory.metadata.reflection.strengths,
-					weaknesses: memory.metadata.reflection.weaknesses,
 					improvements: memory.metadata.reflection.improvements,
 					learnings: memory.metadata.reflection.learnings,
 					needsReplanning: memory.metadata.reflection.needsReplanning,
@@ -246,8 +246,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		const contextMatches = Array.from(this.memories.values()).filter(
 			(m) =>
 				!processedIds.has(m.id) &&
-				(m.taskContext.taskType === memory.taskContext.taskType ||
-					m.taskContext.problemDomain === memory.taskContext.problemDomain),
+				m.taskContext.taskType === memory.taskContext.taskType,
 		);
 
 		// 4. 基于概念关联查找
@@ -291,7 +290,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 	private calculateEnhancedSimilarity(a: TaskMemory, b: TaskMemory): number {
 		const weights = {
-			domain: 0.15,
 			content: 0.25,
 			taskGoal: 0.25,
 			concepts: 0.1,
@@ -300,10 +298,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		};
 
 		let scores: Record<string, number> = {};
-
-		// 领域匹配
-		scores.domain =
-			a.taskContext.problemDomain === b.taskContext.problemDomain ? 1 : 0;
 
 		// 内容相似度
 		scores.content = this.calculateEnhancedTextSimilarity(
@@ -316,7 +310,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		scores.taskGoal = this.calculateEnhancedTextSimilarity(
 			a.taskContext.taskGoal,
 			b.taskContext.taskGoal,
-			[a.taskContext.problemDomain, b.taskContext.problemDomain],
 		);
 
 		// 概念相似度
@@ -483,9 +476,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		if (source.taskContext.taskType === target.taskContext.taskType) {
 			reasons.push("taskType");
 		}
-		if (source.taskContext.problemDomain === target.taskContext.problemDomain) {
-			reasons.push("domain");
-		}
 
 		// 任务关系匹配
 		if (source.taskContext.taskId === target.taskContext.taskId) {
@@ -543,7 +533,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 		return {
 			totalMemories: 1,
-			domainDistribution: { [memory.taskContext.problemDomain]: 1 },
+			domainDistribution: {},
 			conceptFrequency: memory.relationships.concepts.reduce(
 				(acc, concept) => {
 					acc[concept] = 1;
@@ -599,12 +589,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 			memoryIds.add(memory.id);
 			this.taskIndex.set(taskId, memoryIds);
 		});
-
-		// 索引领域
-		const domain = memory.taskContext.problemDomain;
-		const domainMemories = this.domainIndex.get(domain) || new Set();
-		domainMemories.add(memory.id);
-		this.domainIndex.set(domain, domainMemories);
 	}
 
 	private reindexMemory(memory: TaskMemory): void {
@@ -616,7 +600,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		// 从所有索引中移除
 		this.conceptIndex.forEach((memoryIds) => memoryIds.delete(memoryId));
 		this.taskIndex.forEach((memoryIds) => memoryIds.delete(memoryId));
-		this.domainIndex.forEach((memoryIds) => memoryIds.delete(memoryId));
 	}
 
 	private findMemoriesByConcepts(concepts: string[]): TaskMemory[] {
@@ -637,10 +620,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 		// 任务类型匹配
 		if (a.taskContext.taskType === b.taskContext.taskType) score += 0.3;
-
-		// 问题领域匹配
-		if (a.taskContext.problemDomain === b.taskContext.problemDomain)
-			score += 0.3;
 
 		// 工具使用重叠
 		const toolOverlap = a.taskContext.toolsUsed.filter((tool) =>
@@ -719,66 +698,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		return Math.min(score, 1); // 确保分数不超过1
 	}
 
-	async consolidateMemories(domain: string): Promise<void> {
-		const clusters = await this.createMemoryClusters(domain);
-		clusters.forEach((cluster) => {
-			this.processCluster(cluster);
-		});
-	}
-
-	private async createMemoryClusters(domain: string): Promise<MemoryCluster[]> {
-		const domainMemories = Array.from(this.memories.values()).filter(
-			(m) => m.taskContext.problemDomain === domain,
-		);
-
-		// 基于相似度聚类
-		const clusters: MemoryCluster[] = [];
-		const processed = new Set<string>();
-
-		for (const memory of domainMemories) {
-			if (processed.has(memory.id)) continue;
-
-			const cluster: MemoryCluster = {
-				centroid: memory,
-				members: [memory],
-				commonConcepts: [...memory.relationships.concepts],
-				averageImportance: memory.metadata?.importance || 0,
-			};
-
-			// 找到相似的记忆
-			const similar = await this.findSimilarMemories(memory);
-			for (const sim of similar) {
-				if (processed.has(sim.id)) continue;
-				if (this.calculateSimilarityScore(memory, sim) > 0.7) {
-					// 相似度阈值
-					cluster.members.push(sim);
-					processed.add(sim.id);
-
-					// 更新共同概念
-					cluster.commonConcepts = cluster.commonConcepts.filter((concept) =>
-						sim.relationships.concepts.includes(concept),
-					);
-
-					// 更新平均重要性
-					cluster.averageImportance =
-						cluster.members.reduce(
-							(acc, m) => acc + (m.metadata?.importance || 0),
-							0,
-						) / cluster.members.length;
-				}
-			}
-
-			clusters.push(cluster);
-			processed.add(memory.id);
-		}
-
-		return clusters;
-	}
-
-	private processCluster(cluster: MemoryCluster): void {
-		// 处理聚类的逻辑
-	}
-
 	async generalizeKnowledge(concepts: string[]): Promise<GeneralizedConcept[]> {
 		const generalizations: GeneralizedConcept[] = [];
 
@@ -796,11 +715,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 						conceptFrequency.set(c, (conceptFrequency.get(c) || 0) + 1);
 					}
 				});
-
-				domainFrequency.set(
-					memory.taskContext.problemDomain,
-					(domainFrequency.get(memory.taskContext.problemDomain) || 0) + 1,
-				);
 			});
 
 			// 提取常见模式
@@ -855,7 +769,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 	 * 统一的记忆搜索接口
 	 */
 	async findRelevantMemories(
-		input: BaseTask | ActionStep,
+		input: BaseTask | ExecutionStep,
 		options: {
 			limit?: number;
 			minSimilarity?: number;
@@ -866,7 +780,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		Array<{ memory: TaskMemory; similarity: number; reasons: string[] }>
 	> {
 		console.log("[MemoryService] Finding relevant memories for:", {
-			inputType: this.isBaseTask(input) ? "BaseTask" : "ActionStep",
+			inputType: this.isBaseTask(input) ? "BaseTask" : "ExecutionStep",
 			inputId: input.id,
 			options,
 		});
@@ -896,7 +810,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		return filtered.slice(0, options.limit || 5);
 	}
 
-	private createSearchContext(input: BaseTask | ActionStep): SearchContext {
+	private createSearchContext(input: BaseTask | ExecutionStep): SearchContext {
 		if (this.isBaseTask(input)) {
 			return this.createTaskSearchContext(input);
 		} else {
@@ -904,7 +818,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		}
 	}
 
-	private isBaseTask(input: BaseTask | ActionStep): input is BaseTask {
+	private isBaseTask(input: BaseTask | ExecutionStep): input is BaseTask {
 		return "title" in input && "description" in input;
 	}
 
@@ -912,16 +826,13 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		return {
 			content: `${task.title}\n${task.description}`,
 			goal: task.title,
-			domain: task.metadata?.domain,
-			concepts: task.metadata?.tags || [],
 			taskId: task.id,
 			relatedTasks: Object.keys(task.dependencies || {}),
-			tags: task.metadata?.tags,
 			type: task.type,
 		};
 	}
 
-	private createStepSearchContext(step: ActionStep): SearchContext {
+	private createStepSearchContext(step: ExecutionStep): SearchContext {
 		return {
 			content: step.content,
 			goal: step.expectedOutcome,
@@ -949,21 +860,10 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		let candidates = Array.from(this.memories.values());
 		console.log("[MemoryService] Total memories in store:", candidates.length);
 
-		if (options.filterDomain && context.domain) {
-			candidates = candidates.filter(
-				(m) => m.taskContext.problemDomain === context.domain,
-			);
-			console.log("[MemoryService] After domain filter:", {
-				domain: context.domain,
-				remaining: candidates.length,
-			});
-		}
-
 		// 生成搜索上下文的嵌入
 		const searchText = [
 			context.content,
 			context.goal,
-			context.domain,
 			...(context.concepts || []),
 			...(context.tags || []),
 		].join(" ");
@@ -1004,11 +904,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 		// 应用领域过滤（如果需要）
 		let filteredResults = results;
-		if (options.filterDomain && context.domain) {
-			filteredResults = results.filter(
-				(r) => r.memory.taskContext.problemDomain === context.domain,
-			);
-		}
 
 		return filteredResults.sort((a, b) => b.similarity - a.similarity);
 	}
@@ -1025,7 +920,10 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		return results.map((r) => r.memory);
 	}
 
-	async findStepMemories(step: ActionStep, limit = 3): Promise<TaskMemory[]> {
+	async findStepMemories(
+		step: ExecutionStep,
+		limit = 3,
+	): Promise<TaskMemory[]> {
 		const results = await this.findRelevantMemories(step, {
 			limit,
 			minSimilarity: 0.3,
@@ -1048,7 +946,6 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		const textToEmbed = [
 			memory.content,
 			memory.taskContext.taskGoal,
-			memory.taskContext.problemDomain,
 			...memory.relationships.concepts,
 			...(memory.metadata?.tags || []),
 		].join(" ");
@@ -1064,9 +961,8 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 			timestamp: new Date().toISOString(),
 			taskContext: {
 				taskId: context.taskId || "",
-				taskType: context.type || "",
+				taskType: context.type as TaskType,
 				taskGoal: context.goal || "",
-				problemDomain: context.domain || "",
 				toolsUsed: context.tools || [],
 			},
 			relationships: {
@@ -1083,10 +979,3 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 // 创建单例实例
 export const memoryService = new MemoryServiceImpl();
-
-// 确保在应用退出时进行清理
-// if (typeof window !== "undefined") {
-// 		window.addEventListener("beforeunload", () => {
-// 			memoryService.dispose();
-// 		});
-// 	}

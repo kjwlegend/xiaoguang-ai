@@ -1,10 +1,11 @@
-import type { BaseTask, PlanningResult, TaskStatus } from "../../types";
+import type { BaseTask, PlanningResult } from "../../types";
+import { TaskStatus } from "../tasks/types";
 import type { ModelType } from "../../components/agent-control/AgentControlPanel";
 import { PlanningError } from "./errors";
 import { generatePlan, addMetadata } from "./llm";
 import { ReflectionService } from "./reflection";
 import { TaskManager } from "../tasks/manager";
-import { TaskQueueService } from "../tasks/queue";
+import { TaskQueue } from "../tasks/queue";
 import { ExecutionAgent } from "../execution/agent";
 import type { MemoryService } from "../memory/types";
 import { EventEmitter } from "events";
@@ -40,7 +41,7 @@ export class PlanningService extends EventEmitter {
 		private memoryService: MemoryService,
 		private taskManager: TaskManager,
 		private executionAgent: ExecutionAgent,
-		private taskQueue: TaskQueueService,
+		private taskQueue: TaskQueue,
 		private llmService: LLMService,
 	) {
 		super();
@@ -371,7 +372,7 @@ export class PlanningService extends EventEmitter {
 	// 获取计划状态
 	getPlanStatus(): {
 		plan: PlanningResult | null;
-		queueStatus: ReturnType<TaskQueueService["getStatus"]>;
+		queueStatus: ReturnType<TaskQueue["getStatus"]>;
 		completionRate: number;
 	} {
 		if (!this.currentPlan) {
@@ -392,18 +393,6 @@ export class PlanningService extends EventEmitter {
 			queueStatus: this.taskQueue.getStatus(),
 			completionRate: completedTasks.length / allTasks.length,
 		};
-	}
-
-	// 暂停执行
-	pauseExecution(): void {
-		console.log("[PlanningService] Pausing execution");
-		this.taskQueue.pause();
-	}
-
-	// 恢复执行
-	resumeExecution(): void {
-		console.log("[PlanningService] Resuming execution");
-		this.taskQueue.resume();
 	}
 
 	private updatePlanTaskStatus(taskId: string, status: TaskStatus): void {

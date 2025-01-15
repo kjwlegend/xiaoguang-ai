@@ -104,7 +104,7 @@ Respond with a JSON object in this exact format:
   "plan": [
     {
       "id": "step-1",
-      "type": "<actionType>",
+      "type": "<ExecutionType>",
       "action": "{your action for this step}",
       "status": "pending",
       "input": {},
@@ -113,7 +113,7 @@ Respond with a JSON object in this exact format:
     },
     {
       "id": "step-2",
-      "type": "<actionType>",
+      "type": "<ExecutionType>",
       "action": "使用搜索工具收集信息",
       "status": "pending",
       "input": {
@@ -129,7 +129,7 @@ Respond with a JSON object in this exact format:
 
 ----
 available action types:
-<actionType>
+<ExecutionType>
 
 	| "execute"
 	| "use_tool"
@@ -137,7 +137,7 @@ available action types:
 	| "reflection"
 	| "output";
 
-</actionType>
+</ExecutionType>
 
 
 

@@ -5,12 +5,10 @@ import { Tool } from "../tools/types";
 import {
 	ExecutionContext,
 	ExecutionAnalysis,
-	AnalysisStep,
-	ReflectionMetrics,
-	AnalysisContext,
-	ActionStep,
 	ReflectionResult,
+	ExecutionStep,
 } from "./types";
+
 import { ANALYSIS_PROMPT, REFLECTION_PROMPT } from "./prompts";
 import { parseAnalysisResponse, parseReflectionResponse } from "./parser";
 import { BaseTask } from "../../types";
@@ -65,7 +63,7 @@ export class ExecutionAnalyzer {
 			// 7. 优化计划
 			// TODO: 后续采用一轮迭代优化
 			return {
-				plan: analysis.plan as ActionStep[],
+				plan: analysis.plan as ExecutionStep[],
 			};
 		} catch (error) {
 			console.error("[ExecutionAnalyzer] Analysis failed:", error);

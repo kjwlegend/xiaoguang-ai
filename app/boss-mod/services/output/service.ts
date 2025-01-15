@@ -173,11 +173,14 @@ ${JSON.stringify(result.output[index], null, 2)}
 			case "create":
 				document.content = operation.content;
 				break;
-			case "update":
+			case "write":
 				document.content = operation.content;
 				break;
 			case "append":
 				document.content += "\n" + operation.content;
+				break;
+			case "shift":
+				document.content = operation.content + "\n" + document.content;
 				break;
 		}
 

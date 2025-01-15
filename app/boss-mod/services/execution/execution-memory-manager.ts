@@ -1,11 +1,7 @@
 import { MemoryService } from "../memory/types";
-import {
-	ExecutionContext,
-	TaskMemory,
-	ExecutionReflection,
-	ReflectionMetrics,
-} from "./types";
+import { ExecutionContext, ReflectionResult } from "./types";
 import { Task } from "../tasks/types";
+import { TaskMemory } from "../memory/types";
 
 interface MemoryStorageOptions {
 	importance?: number;
@@ -17,9 +13,8 @@ export class ExecutionMemoryManager {
 	constructor(private memoryService: MemoryService) {}
 
 	async storeExecutionMemory(
-		reflection: ExecutionReflection,
+		reflection: ReflectionResult,
 		context: ExecutionContext,
-		metrics?: ReflectionMetrics,
 	): Promise<void> {
 		const memory: TaskMemory = {
 			id: `memory-${Date.now()}`,
@@ -29,8 +24,7 @@ export class ExecutionMemoryManager {
 			taskContext: {
 				taskId: context.task.id,
 				taskGoal: context.goal,
-				taskType: context.task.type,
-				problemDomain: context.task.metadata?.domain || "general",
+				taskType: context.task.type || "task",
 				toolsUsed: Object.keys(context.tools),
 			},
 			relationships: {
@@ -44,12 +38,9 @@ export class ExecutionMemoryManager {
 				lastAccessed: new Date().toISOString(),
 				successRate: reflection.success ? 1.0 : 0.0,
 				tags: this.generateTags(reflection),
-				metrics,
 				reflection: {
 					success: reflection.success,
 					quality: reflection.quality,
-					strengths: reflection.quality.strengths,
-					weaknesses: reflection.quality.weaknesses,
 					improvements: reflection.improvements,
 					learnings: reflection.learnings,
 					needsReplanning: reflection.needsReplanning,
@@ -76,8 +67,7 @@ export class ExecutionMemoryManager {
 			taskContext: {
 				taskId: context.task.id,
 				taskGoal: context.goal,
-				taskType: context.task.type,
-				problemDomain: context.task.metadata?.domain || "general",
+				taskType: context.task.type || "task",
 				toolsUsed: step.tools || [],
 			},
 			relationships: {
@@ -92,17 +82,8 @@ export class ExecutionMemoryManager {
 				lastAccessed: new Date().toISOString(),
 				successRate: result.success ? 1.0 : 0.0,
 				tags: [...(options.tags || []), "step_execution", step.type],
-				step: {
-					id: step.id,
-					type: step.type,
-					tools: step.tools,
-					duration: result.duration,
-					error: result.error,
-				},
-				...options.metadata,
 			},
 		};
-
 		await this.memoryService.storeMemory(memory);
 		console.log("[ExecutionMemoryManager] Stored step memory:", memory.id);
 	}
@@ -121,7 +102,7 @@ export class ExecutionMemoryManager {
 		}
 	}
 
-	private formatReflectionContent(reflection: ExecutionReflection): string {
+	private formatReflectionContent(reflection: ReflectionResult): string {
 		return `
 Task Reflection:
 ${reflection.summary || ""}
@@ -153,7 +134,7 @@ Success: ${result.success}
     `.trim();
 	}
 
-	private calculateImportance(reflection: ExecutionReflection): number {
+	private calculateImportance(reflection: ReflectionResult): number {
 		let importance = 5; // 基础重要性
 
 		// 基于质量分数调整
@@ -192,7 +173,7 @@ Success: ${result.success}
 		return Math.max(1, Math.min(10, importance));
 	}
 
-	private generateTags(reflection: ExecutionReflection): string[] {
+	private generateTags(reflection: ReflectionResult): string[] {
 		const tags = ["reflection"];
 
 		if (reflection.success) {

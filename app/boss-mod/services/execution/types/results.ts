@@ -1,11 +1,11 @@
-import { ExecutionTask, ActionStep } from "../types";
-
+import { ExecutionTask } from "../types";
+import { ExecutionStep } from "./execution";
 // 执行结果接口
 export interface ExecutionResult {
 	success: boolean;
 	task: ExecutionTask;
 	output: any[];
-	steps: ActionStep[];
+	steps: ExecutionStep[];
 	metrics: ExecutionMetrics;
 	error?: Error;
 }
@@ -34,15 +34,10 @@ export interface ToolExecutionResult {
 	success: boolean;
 	result: any;
 	error?: Error;
-	duration: number;
+	duration?: number;
 	metadata?: {
 		cacheHit?: boolean;
 		retries?: number;
-		resourceUsage?: {
-			memory: number;
-			cpu: number;
-			network: number;
-		};
 	};
 }
 
@@ -75,7 +70,7 @@ export interface ReflectionResult {
 	>;
 	learnings: Array<{
 		concept: string;
-		context: string;
+		description: string;
 		importance: number;
 	}>;
 	needsReplanning: boolean;

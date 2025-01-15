@@ -26,13 +26,13 @@ export interface OutputOptions {
 }
 
 export interface FileOperation {
-	operation: "create" | "update" | "append";
+	operation: "create" | "write" | "append" | "shift";
 	path: string;
 	content: string;
 	metadata: {
 		taskId: string;
 		stepId: string;
-		timestamp: number;
+		timestamp: number | string;
 	};
 }
 

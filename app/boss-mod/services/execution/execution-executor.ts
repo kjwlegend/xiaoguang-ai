@@ -1,12 +1,12 @@
 import { EventEmitter } from "events";
-import { LLMService } from "../llm/types";
+import { LLMService } from "@/app/services/llm/types";
 import { Tool } from "../tools/types";
 import {
 	ExecutionContext,
-	ActionStep,
+	ExecutionStep,
 	ToolExecutor,
-	ExecutionEvent,
-	ExecutionEventMap,
+	ExecutionEventType,
+	ExecutionEventDataMap,
 	CacheConfig,
 } from "./types";
 import { EXECUTION_PROMPT } from "./prompts";
@@ -40,7 +40,7 @@ export class ExecutionExecutor extends EventEmitter {
 	}
 
 	async executeSteps(
-		steps: ActionStep[],
+		steps: ExecutionStep[],
 		context: ExecutionContext,
 	): Promise<any[]> {
 		const results = [];
@@ -75,7 +75,10 @@ export class ExecutionExecutor extends EventEmitter {
 		return results;
 	}
 
-	async executeStep(step: ActionStep, context: ExecutionContext): Promise<any> {
+	async executeStep(
+		step: ExecutionStep,
+		context: ExecutionContext,
+	): Promise<any> {
 		console.log(`[ExecutionExecutor] Executing step: ${step.id}`);
 
 		try {
@@ -116,7 +119,7 @@ export class ExecutionExecutor extends EventEmitter {
 		return this.toolExecutor.getAvailableTools();
 	}
 
-	private async getExecutionPlan(step: ActionStep, context: any) {
+	private async getExecutionPlan(step: ExecutionStep, context: any) {
 		const executionPrompt = EXECUTION_PROMPT(
 			step.content,
 			JSON.stringify(context),
@@ -134,7 +137,7 @@ export class ExecutionExecutor extends EventEmitter {
 
 	private async executeToolCall(
 		functionCall: { name: string; arguments: any },
-		step: ActionStep,
+		step: ExecutionStep,
 		context: ExecutionContext,
 	) {
 		const { name, arguments: args } = functionCall;
@@ -177,7 +180,10 @@ export class ExecutionExecutor extends EventEmitter {
 		};
 	}
 
-	private prepareExecutionContext(step: ActionStep, context: ExecutionContext) {
+	private prepareExecutionContext(
+		step: ExecutionStep,
+		context: ExecutionContext,
+	) {
 		return {
 			step: {
 				id: step.id,
@@ -213,10 +219,10 @@ export class ExecutionExecutor extends EventEmitter {
 	private async waitForResume(): Promise<void> {
 		return new Promise((resolve) => {
 			const handler = () => {
-				this.off("resume", handler);
+				this.off("execution:resumed", handler);
 				resolve();
 			};
-			this.on("resume", handler);
+			this.on("execution:resumed", handler);
 		});
 	}
 
@@ -227,9 +233,9 @@ export class ExecutionExecutor extends EventEmitter {
 	}
 
 	// Event typing
-	on<E extends ExecutionEvent>(
+	on<E extends ExecutionEventType>(
 		event: E,
-		listener: (data: ExecutionEventMap[E]) => void,
+		listener: (data: ExecutionEventDataMap[E]) => void,
 	): this {
 		return super.on(event, listener);
 	}

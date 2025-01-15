@@ -6,6 +6,7 @@ import {
 } from "../tools/types";
 import { type ExecutionContext, type ToolExecutor } from "./types";
 import { toolRegistry } from "../tools/registry";
+import { ToolExecutionResult } from "./types/results";
 
 export class ToolExecutorImpl implements ToolExecutor {
 	async initialize(): Promise<void> {
@@ -43,14 +44,7 @@ export class ToolExecutorImpl implements ToolExecutor {
 		return matchedTool;
 	}
 
-	async executeTool(
-		tool: Tool,
-		params: any,
-	): Promise<{
-		success: boolean;
-		result: any;
-		error?: Error;
-	}> {
+	async executeTool(tool: Tool, params: any): Promise<ToolExecutionResult> {
 		// 创建工具执行上下文
 		const toolContext: ToolContext = {
 			task: {

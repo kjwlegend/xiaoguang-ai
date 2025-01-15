@@ -1,11 +1,10 @@
 import { EventEmitter } from "events";
-import {
-	ExecutionContext,
-	ExecutionTask,
-	TaskStatus,
-	TaskMemory,
-	Tool,
-} from "./types";
+import { ExecutionContext, ExecutionTask } from "./types";
+
+import { TaskStatus } from "../tasks/types";
+import { Tool } from "../tools/types";
+import { TaskMemory } from "../memory/types";
+
 import { workspaceManager } from "../workspace/manager";
 
 interface ContextState {

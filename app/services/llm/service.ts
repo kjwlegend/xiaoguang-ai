@@ -14,10 +14,10 @@ export class OpenAIService implements LLMService {
 	};
 
 	constructor(apiKey: string, baseURL: string, config?: Partial<LLMConfig>) {
-		const URL = baseURL + "/v1";
+		const URL = baseURL ? baseURL : process.env.BASE_URL + "/v1";
 
 		this.client = new OpenAI({
-			apiKey,
+			apiKey: apiKey || process.env.OPENAI_API_KEY,
 			baseURL: URL,
 			dangerouslyAllowBrowser: true,
 		});

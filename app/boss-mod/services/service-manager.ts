@@ -2,25 +2,26 @@ import { EventEmitter } from "events";
 // 服务类型导入
 import type { MemoryService } from "./memory/types";
 import type { OutputService } from "./output/types";
-import type { WorkspaceManager } from "./workspace/types";
-import type { LLMService } from "../services/llm/types";
+import type { WorkspaceManager } from "./workspace/manager";
 
+import { LLMService } from "@/app/services/llm/types";
+import { OpenAIService } from "@/app/services/llm/service";
 // 服务实现导入
 import { memoryService } from "./memory";
 import { storage } from "./storage/indexed-db";
 import { workspaceManager } from "./workspace/manager";
-import { outputService } from "./output";
-import { llmService } from "../services/llm/service";
+import { outputService } from "./output/service";
 
 // 任务相关导入
 import { TaskManager } from "./tasks/manager";
 import { TaskQueue } from "./tasks/queue";
-import { ExecutionAgent } from "./execution/agent";
-import { PlanningService } from "./planning";
+import { ExecutionAgent } from "./execution/execution-agent";
+import { PlanningService } from "./planning/planning-service";
 
 // 类型导入（用于类型注解）
 import type { Task, TaskEventMap } from "./tasks/types";
-import type { ExecutionMetadata } from "./execution/types";
+import type { ExecutionMetadata } from "./tasks/types";
+import { ClientLLMService } from "@/app/services/llm/client-service";
 
 export class ServiceManager extends EventEmitter {
 	// 核心服务实例
@@ -33,7 +34,7 @@ export class ServiceManager extends EventEmitter {
 	private readonly memoryService: MemoryService = memoryService;
 	private readonly workspaceManager: WorkspaceManager = workspaceManager;
 	private readonly outputService: OutputService = outputService;
-	private readonly llmService: LLMService = llmService;
+	private readonly llmService: LLMService = new ClientLLMService();
 
 	// 服务访问器
 	get taskManager(): TaskManager {
@@ -65,7 +66,6 @@ export class ServiceManager extends EventEmitter {
 
 			// 1. 初始化 TaskManager
 			this._taskManager = new TaskManager();
-			await this._taskManager.initialize?.();
 
 			// 2. 初始化 ExecutionAgent
 			this._executionAgent = new ExecutionAgent(
@@ -78,17 +78,14 @@ export class ServiceManager extends EventEmitter {
 
 			// 3. 初始化 TaskQueue
 			this._taskQueue = new TaskQueue(this._taskManager, this._executionAgent);
-			await this._taskQueue.initialize?.();
 
 			// 4. 初始化 PlanningService
 			this._planningService = new PlanningService(
 				this.memoryService,
 				this._taskManager,
+				this._taskQueue,
 				this.llmService,
-				this.workspaceManager,
-				this.outputService,
 			);
-			await this._planningService.initialize?.();
 
 			// 设置服务间的事件监听
 			this.setupEventListeners();

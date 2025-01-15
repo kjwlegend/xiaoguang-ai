@@ -36,10 +36,10 @@ export class TaskManager
 
 		// 确保任务有基础元数据
 		const metadata: TaskMetadata = {
-			createdAt: Date.now(),
-			updatedAt: Date.now(),
-			attempts: 0,
 			...task.metadata,
+			createdAt: task.metadata?.createdAt || Date.now(),
+			updatedAt: task.metadata?.updatedAt || Date.now(),
+			attempts: task.metadata?.attempts || 0,
 		};
 
 		// 创建新任务

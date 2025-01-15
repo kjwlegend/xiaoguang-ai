@@ -1,14 +1,14 @@
 import { EventEmitter } from "events";
 import {
-	ExecutionEvent,
-	ExecutionEventMap,
+	ExecutionEventType,
 	ExecutionContext,
 	ExecutionTask,
-	ActionStep,
+	ExecutionStep,
+	ExecutionEventDataMap,
 } from "./types";
 
 interface EventSubscription {
-	event: ExecutionEvent;
+	event: ExecutionEventType;
 	handler: (data: any) => void;
 	filter?: (data: any) => boolean;
 }
@@ -38,13 +38,13 @@ export class ExecutionEventManager extends EventEmitter {
 	/**
 	 * 发布执行事件
 	 */
-	publish<E extends ExecutionEvent>(
+	publish<E extends ExecutionEventType>(
 		event: E,
-		data: ExecutionEventMap[E],
+		data: ExecutionEventDataMap[E],
 		source: string,
 		context?: ExecutionContext,
 	): void {
-		const eventWithMetadata: EventWithMetadata<ExecutionEventMap[E]> = {
+		const eventWithMetadata: EventWithMetadata<ExecutionEventDataMap[E]> = {
 			...data,
 			metadata: {
 				timestamp: Date.now(),
@@ -72,11 +72,11 @@ export class ExecutionEventManager extends EventEmitter {
 	/**
 	 * 订阅执行事件
 	 */
-	subscribe<E extends ExecutionEvent>(
+	subscribe<E extends ExecutionEventType>(
 		event: E,
-		handler: (data: EventWithMetadata<ExecutionEventMap[E]>) => void,
+		handler: (data: EventWithMetadata<ExecutionEventDataMap[E]>) => void,
 		options: {
-			filter?: (data: EventWithMetadata<ExecutionEventMap[E]>) => boolean;
+			filter?: (data: EventWithMetadata<ExecutionEventDataMap[E]>) => boolean;
 			once?: boolean;
 		} = {},
 	): () => void {
@@ -91,7 +91,9 @@ export class ExecutionEventManager extends EventEmitter {
 		this.subscriptions.set(event, subscriptions);
 
 		// 添加事件监听器
-		const wrappedHandler = (data: EventWithMetadata<ExecutionEventMap[E]>) => {
+		const wrappedHandler = (
+			data: EventWithMetadata<ExecutionEventDataMap[E]>,
+		) => {
 			if (!subscription.filter || subscription.filter(data)) {
 				handler(data);
 			}
@@ -112,7 +114,7 @@ export class ExecutionEventManager extends EventEmitter {
 	/**
 	 * 取消事件订阅
 	 */
-	private unsubscribe<E extends ExecutionEvent>(
+	private unsubscribe<E extends ExecutionEventType>(
 		event: E,
 		handler: (data: any) => void,
 	): void {
@@ -131,7 +133,7 @@ export class ExecutionEventManager extends EventEmitter {
 	 */
 	getEventHistory(
 		options: {
-			event?: ExecutionEvent;
+			event?: ExecutionEventType;
 			contextId?: string;
 			taskId?: string;
 			startTime?: number;
@@ -223,9 +225,9 @@ export class ExecutionEventManager extends EventEmitter {
 	/**
 	 * 添加事件到历史记录
 	 */
-	private addToHistory<E extends ExecutionEvent>(
+	private addToHistory<E extends ExecutionEventType>(
 		event: E,
-		data: EventWithMetadata<ExecutionEventMap[E]>,
+		data: EventWithMetadata<ExecutionEventDataMap[E]>,
 	): void {
 		this.eventHistory.push({ type: event, ...data });
 
@@ -256,16 +258,16 @@ export class ExecutionEventManager extends EventEmitter {
 	}
 
 	// Event typing
-	on<E extends ExecutionEvent>(
+	on<E extends ExecutionEventType>(
 		event: E,
-		listener: (data: EventWithMetadata<ExecutionEventMap[E]>) => void,
+		listener: (data: EventWithMetadata<ExecutionEventDataMap[E]>) => void,
 	): this {
 		return super.on(event, listener);
 	}
 
-	once<E extends ExecutionEvent>(
+	once<E extends ExecutionEventType>(
 		event: E,
-		listener: (data: EventWithMetadata<ExecutionEventMap[E]>) => void,
+		listener: (data: EventWithMetadata<ExecutionEventDataMap[E]>) => void,
 	): this {
 		return super.once(event, listener);
 	}

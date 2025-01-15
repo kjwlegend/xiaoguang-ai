@@ -1,8 +1,8 @@
-import { ActionStep } from "../../types";
+import { ExecutionStep } from "../../types";
 import { ReflectionResult } from "./types";
 
 interface AnalysisResult {
-	plan: ActionStep[];
+	plan: ExecutionStep[];
 	requiredTools: string[];
 	estimatedSteps: number;
 }
@@ -37,7 +37,7 @@ export function parseAnalysisResponse(content: string): AnalysisResult {
 		// 4. 转换���验证每个步骤
 		console.log("\n=== Processing Steps ===");
 		const plan = parsed.plan.map((step: any, index: number) => {
-			const processedStep: ActionStep = {
+			const processedStep: ExecutionStep = {
 				id: step.id || `step-${index + 1}`,
 				taskId: step.taskId || "",
 				type: step.type || "execute",

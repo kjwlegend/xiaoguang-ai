@@ -1,6 +1,6 @@
 import { EventEmitter } from "events";
 import { type Task } from "../tasks/types";
-import { TaskStatus, type TaskMemory, ActionStep } from "../../types";
+import { TaskStatus, type TaskMemory, ExecutionStep } from "../../types";
 import { type Tool } from "../tools/types";
 import { type MemoryService } from "../memory/types";
 import {
@@ -465,20 +465,20 @@ export class ExecutionAgent extends EventEmitter {
 	}
 
 	private async executeStepWithLLM(
-		step: ActionStep,
+		step: ExecutionStep,
 		context: ExecutionContext,
 	): Promise<{
 		success: boolean;
-		output: ActionStep;
-		nextStep?: ActionStep;
+		output: ExecutionStep;
+		nextStep?: ExecutionStep;
 	}> {
 		console.log("\n=== Executing Step with LLM ===");
 
 		const startTime = Date.now();
 		const stepId = `step-${context.state.step}-${Date.now()}`;
 
-		// 初始化 ActionStep
-		const actionStep: ActionStep = {
+		// 初始化 ExecutionStep
+		const ExecutionStep: ExecutionStep = {
 			id: stepId,
 			taskId: context.task.id,
 			type: step.type,
@@ -541,7 +541,7 @@ export class ExecutionAgent extends EventEmitter {
 			);
 
 			// 存储 LLM 响应
-			actionStep.llmResponse = response.content;
+			ExecutionStep.llmResponse = response.content;
 
 			if (response.functionCall) {
 				const { name, arguments: args } = response.functionCall;
@@ -552,21 +552,21 @@ export class ExecutionAgent extends EventEmitter {
 				// 检查缓存
 				const cachedResult = this.toolCache.get(name, args);
 				if (cachedResult) {
-					actionStep.functionCall = {
+					ExecutionStep.functionCall = {
 						name,
 						arguments: args,
 						result: cachedResult,
 					};
-					actionStep.metadata = {
-						...actionStep.metadata,
+					ExecutionStep.metadata = {
+						...ExecutionStep.metadata,
 						fromCache: true,
 						endTime: Date.now(),
 						duration: Date.now() - startTime,
 					};
-					actionStep.status = "completed";
-					actionStep.tools = [name];
+					ExecutionStep.status = "completed";
+					ExecutionStep.tools = [name];
 
-					return { success: true, output: actionStep };
+					return { success: true, output: ExecutionStep };
 				}
 
 				// 执行工具
@@ -593,20 +593,20 @@ export class ExecutionAgent extends EventEmitter {
 				const expiresIn = this.getToolCacheExpiration(name);
 				this.toolCache.set(name, args, result, expiresIn);
 
-				actionStep.functionCall = {
+				ExecutionStep.functionCall = {
 					name,
 					arguments: args,
 					result,
 				};
-				actionStep.tools = [name];
-				actionStep.status = "completed";
+				ExecutionStep.tools = [name];
+				ExecutionStep.status = "completed";
 			} else {
 				// 处理纯文本响应
-				actionStep.status = "completed";
+				ExecutionStep.status = "completed";
 			}
 
-			actionStep.metadata = {
-				...actionStep.metadata,
+			ExecutionStep.metadata = {
+				...ExecutionStep.metadata,
 				endTime: Date.now(),
 				duration: Date.now() - startTime,
 				fromCache: false,
@@ -616,13 +616,13 @@ export class ExecutionAgent extends EventEmitter {
 			await this.storeStepMemory({
 				memory: {
 					type: "experience",
-					content: `Executed step: ${step.content}\nResult: ${JSON.stringify(actionStep.functionCall?.result || actionStep.llmResponse)}`,
+					content: `Executed step: ${step.content}\nResult: ${JSON.stringify(ExecutionStep.functionCall?.result || ExecutionStep.llmResponse)}`,
 					taskContext: {
 						taskId: context.task.id,
 						taskGoal: context.goal,
 						taskType: context.task.metadata?.type || "",
 						problemDomain: context.task.metadata?.domain || "",
-						toolsUsed: actionStep.tools || [],
+						toolsUsed: ExecutionStep.tools || [],
 					},
 					metadata: {
 						importance: 3,
@@ -631,11 +631,11 @@ export class ExecutionAgent extends EventEmitter {
 				},
 			});
 
-			return { success: true, output: actionStep };
+			return { success: true, output: ExecutionStep };
 		} catch (error) {
-			actionStep.status = "failed";
-			actionStep.metadata = {
-				...actionStep.metadata,
+			ExecutionStep.status = "failed";
+			ExecutionStep.metadata = {
+				...ExecutionStep.metadata,
 				endTime: Date.now(),
 				duration: Date.now() - startTime,
 				validation: {
@@ -647,7 +647,7 @@ export class ExecutionAgent extends EventEmitter {
 			const attempts = (step.metadata?.attempts || 0) + 1;
 			return {
 				success: false,
-				output: actionStep,
+				output: ExecutionStep,
 				nextStep:
 					attempts < 3
 						? {
@@ -679,7 +679,7 @@ export class ExecutionAgent extends EventEmitter {
 	// 添加结果验证法
 	private async validateResult(
 		result: any,
-		step: ActionStep,
+		step: ExecutionStep,
 		context: ExecutionContext,
 	): Promise<{ isValid: boolean; reason?: string }> {
 		// 本验证
@@ -739,7 +739,7 @@ export class ExecutionAgent extends EventEmitter {
 
 	private async handleStepOutput(
 		task: Task,
-		step: ActionStep,
+		step: ExecutionStep,
 		result: any,
 	): Promise<void> {
 		if (!this.context) throw new Error("Context not initialized");

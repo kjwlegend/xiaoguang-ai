@@ -2,6 +2,7 @@ import { ExecutionMetadata, Task, TaskStatus } from "../tasks/types";
 import { Tool } from "../tools/types";
 import { TaskMemory } from "../memory/types";
 import { ToolExecutionResult } from "./types/results";
+import { ExecutionStep } from "./types/execution";
 // 基础类型
 export interface ExecutionContext {
 	task: ExecutionTask;
@@ -36,25 +37,11 @@ export interface TaskAnalysisHistory {
 }
 
 export interface ExecutionAnalysis {
-	plan: ActionStep[];
+	plan: ExecutionStep[];
 	// taskAnalysisHistory?: TaskAnalysisHistory;
 }
 
 // 工具和步骤相关类型
-export interface ActionStep {
-	id: string;
-	type: "analysis" | "action" | "reflection";
-	content: string;
-	tools?: string[];
-	expectedOutcome?: string;
-	metadata?: {
-		confidence: number;
-		priority: number;
-		dependencies?: string[];
-		estimatedDuration?: number;
-	};
-}
-
 export interface ToolExecutor {
 	initialize(): Promise<void>;
 	getAvailableTools(): Promise<Record<string, Tool>>;
@@ -77,7 +64,7 @@ export interface ValidationResult {
 	errors?: string[];
 	warnings?: string[];
 	suggestions?: string[];
-	modifiedPlan?: ActionStep[];
+	modifiedPlan?: ExecutionStep[];
 }
 
 export interface ToolValidation {
@@ -128,30 +115,7 @@ export interface MemoryStorageOptions {
 	metadata?: Record<string, any>;
 }
 
-export interface ExecutionEventMap {
-	"execution:started": {
-		taskId: string;
-		metadata: ExecutionMetadata;
-	};
-	"execution:completed": {
-		taskId: string;
-		metadata: ExecutionMetadata;
-	};
-	"execution:failed": {
-		taskId: string;
-		error: Error;
-		metadata: ExecutionMetadata;
-	};
-	"execution:paused": {
-		taskId: string;
-		reason: string;
-	};
-	"step:started": StepEvent;
-	"step:completed": StepEvent;
-	"step:failed": StepEvent & { error: Error };
-}
-
 // 从 events.ts 导出
 export * from "./types/events";
-// 从 results.ts 导出
 export * from "./types/results";
+export * from "./types/execution";

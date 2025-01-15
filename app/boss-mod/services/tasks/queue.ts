@@ -8,7 +8,7 @@ import {
 } from "./types";
 import { EventEmitter } from "events";
 import { type TaskManager } from "./manager";
-import { type ExecutionAgent } from "../execution/agent";
+import { type ExecutionAgent } from "../execution/execution-agent";
 import { storage } from "../storage/indexed-db";
 
 interface QueueState {

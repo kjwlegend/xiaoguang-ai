@@ -1,11 +1,6 @@
 import { OutputService } from "../output/types";
 import { Task } from "../tasks/types";
-import {
-	ExecutionResult,
-	ExecutionReflection,
-	ActionStep,
-	ReflectionMetrics,
-} from "./types";
+import { ExecutionResult, ReflectionResult, ExecutionStep } from "./types";
 
 interface OutputGenerationOptions {
 	format?: "markdown" | "json" | "text";
@@ -19,7 +14,7 @@ export class ExecutionOutputManager {
 	async generateFinalOutput(
 		task: Task,
 		result: ExecutionResult,
-		reflection: ExecutionReflection,
+		reflection: ReflectionResult,
 		options: OutputGenerationOptions = { format: "markdown" },
 	): Promise<void> {
 		try {
@@ -57,7 +52,7 @@ export class ExecutionOutputManager {
 
 	async handleStepOutput(
 		task: Task,
-		step: ActionStep,
+		step: ExecutionStep,
 		result: any,
 		options: OutputGenerationOptions = {},
 	): Promise<void> {
@@ -71,7 +66,6 @@ export class ExecutionOutputManager {
 				taskId: task.id,
 				stepId: step.id,
 				timestamp: new Date().toISOString(),
-				success: result.success,
 			},
 		});
 	}
@@ -79,7 +73,7 @@ export class ExecutionOutputManager {
 	private generateExecutionSummary(
 		task: Task,
 		result: ExecutionResult,
-		reflection: ExecutionReflection,
+		reflection: ReflectionResult,
 	): string {
 		return `# Execution Summary for Task: ${task.title}
 
@@ -108,7 +102,7 @@ ${reflection.learnings.map((l) => `- **${l.concept}**: ${l.description}`).join("
 	private generateDetailedReport(
 		task: Task,
 		result: ExecutionResult,
-		reflection: ExecutionReflection,
+		reflection: ReflectionResult,
 		options: OutputGenerationOptions,
 	): string {
 		const sections = [
@@ -116,10 +110,6 @@ ${reflection.learnings.map((l) => `- **${l.concept}**: ${l.description}`).join("
 			this.generateExecutionSection(result),
 			this.generateReflectionSection(reflection),
 		];
-
-		if (options.includeMetrics) {
-			sections.push(this.generateMetricsSection(result.metrics));
-		}
 
 		if (options.includeDiagnostics) {
 			sections.push(this.generateDiagnosticsSection(task, result));
@@ -129,7 +119,7 @@ ${reflection.learnings.map((l) => `- **${l.concept}**: ${l.description}`).join("
 	}
 
 	private formatStepOutput(
-		step: ActionStep,
+		step: ExecutionStep,
 		result: any,
 		options: OutputGenerationOptions,
 	): string {
@@ -158,7 +148,7 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 			summary: string;
 			report: string;
 			result: ExecutionResult;
-			reflection: ExecutionReflection;
+			reflection: ReflectionResult;
 		},
 	): Promise<void> {
 		const timestamp = new Date().toISOString();
@@ -166,34 +156,34 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 
 		// 保存摘要
 		await this.outputService.handleFileOperation({
-			operation: "write",
+			operation: "create",
 			path: `${baseDir}/summary.md`,
 			content: data.summary,
-			metadata: { timestamp },
+			metadata: { timestamp, taskId, stepId: "summary" },
 		});
 
 		// 保存详细报告
 		await this.outputService.handleFileOperation({
-			operation: "write",
+			operation: "create",
 			path: `${baseDir}/report.md`,
 			content: data.report,
-			metadata: { timestamp },
+			metadata: { timestamp, taskId, stepId: "report" },
 		});
 
 		// 保存原始结果
 		await this.outputService.handleFileOperation({
-			operation: "write",
+			operation: "create",
 			path: `${baseDir}/result.json`,
 			content: JSON.stringify(data.result, null, 2),
-			metadata: { timestamp },
+			metadata: { timestamp, taskId, stepId: "result" },
 		});
 
 		// 保存反思数据
 		await this.outputService.handleFileOperation({
-			operation: "write",
+			operation: "create",
 			path: `${baseDir}/reflection.json`,
 			content: JSON.stringify(data.reflection, null, 2),
-			metadata: { timestamp },
+			metadata: { timestamp, taskId, stepId: "reflection" },
 		});
 	}
 
@@ -210,7 +200,7 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 - ID: ${task.id}
 - Title: ${task.title}
 - Type: ${task.type}
-- Created: ${new Date(task.createdAt).toLocaleString()}`;
+- Created: ${new Date(task.metadata.createdAt).toLocaleString()}`;
 	}
 
 	private generateExecutionSection(result: ExecutionResult): string {
@@ -229,7 +219,7 @@ ${index + 1}. ${step.type}: ${step.content} ${step.status === "completed" ? "✅
 	.join("\n")}`;
 	}
 
-	private generateReflectionSection(reflection: ExecutionReflection): string {
+	private generateReflectionSection(reflection: ReflectionResult): string {
 		return `## Execution Reflection
 ### Quality Assessment
 Score: ${reflection.quality.score}/10
@@ -248,25 +238,9 @@ ${reflection.learnings
 	.map(
 		(l) => `#### ${l.concept}
 ${l.description}
-Applicable in: ${l.applicability.join(", ")}`,
+`,
 	)
 	.join("\n\n")}`;
-	}
-
-	private generateMetricsSection(metrics: ReflectionMetrics): string {
-		return `## Performance Metrics
-### Execution Metrics
-- Total Time: ${this.formatDuration(metrics.executionTime)}
-- Steps: ${metrics.stepCount}
-- Success Rate: ${(metrics.successRate * 100).toFixed(1)}%
-
-### Tool Usage
-${metrics.toolUtilization.map((tool) => `- ${tool.toolId}: ${tool.useCount} uses (${(tool.successRate * 100).toFixed(1)}% success)`).join("\n")}
-
-### Memory Utilization
-- Accessed: ${metrics.memoryUtilization.accessed}
-- Created: ${metrics.memoryUtilization.created}
-- Utilized: ${metrics.memoryUtilization.utilized}`;
 	}
 
 	private generateDiagnosticsSection(

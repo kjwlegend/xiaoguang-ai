@@ -1,4 +1,4 @@
-import type { BaseTask, TaskStatus } from "../../types";
+import type { BaseTask } from "../../types";
 import { Task } from "./types";
 export interface TaskQueue {
 	// 队列操作

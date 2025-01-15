@@ -1,4 +1,5 @@
-import type { BaseTask, TaskStatus, TaskPriority } from "../../types";
+import type { BaseTask } from "../../types";
+import { TaskStatus, TaskPriority } from "./types";
 
 export interface TaskManager {
 	// 任务管理
