@@ -9,16 +9,6 @@ export interface PlanningTask extends BaseTask {
 	subTasks?: PlanningTask[];
 }
 
-export interface PlanningResult {
-	taskGroups: Array<{
-		id: string;
-		title: string;
-		tasks: PlanningTask[];
-	}>;
-	taskSummary: string;
-	metadata: MetaData;
-}
-
 // Planning 上下文
 export interface PlanningContext {
 	goal: string;
@@ -33,9 +23,22 @@ export interface PlanningContext {
 }
 
 // Planning 任务
+export interface TaskGroup {
+	id: string;
+	title: string;
+	tasks: PlanningTask[];
+}
+
+export interface PlanningResult {
+	taskGroups: TaskGroup[];
+	taskSummary: string;
+	metadata: MetaData;
+}
+
 export interface PlanningTask extends BaseTask {
 	groupId: string;
-	subTasks?: PlanningTask[];
+	timestamp: string;
+	children?: PlanningTask[];
 }
 
 // Planning 事件映射

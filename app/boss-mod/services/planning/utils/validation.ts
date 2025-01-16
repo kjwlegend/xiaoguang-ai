@@ -1,6 +1,5 @@
-import type { PlanningTask, PlanningContext } from "../types";
+import type { PlanningTask, PlanningContext, PlanningResult } from "../types";
 import { TaskValidationError } from "../errors";
-import { PlanningResult } from "@/app/boss-mod/types";
 
 export function validatePlanningContext(context: PlanningContext): void {
 	if (!context.goal) {
@@ -24,18 +23,18 @@ export function validateTask(task: PlanningTask): void {
 	if (!task.type) {
 		throw new TaskValidationError("Task must have a type", task.id);
 	}
-	if (!task.status) {
-		throw new TaskValidationError("Task must have a status", task.id);
-	}
+	// if (!task.status) {
+	// 	throw new TaskValidationError("Task must have a status", task.id);
+	// }
 	if (!Array.isArray(task.dependencies)) {
 		throw new TaskValidationError(
 			"Task dependencies must be an array",
 			task.id,
 		);
 	}
-	if (!task.groupId) {
-		throw new TaskValidationError("Task must have a group ID", task.id);
-	}
+	// if (!task.groupId) {
+	// 	throw new TaskValidationError("Task must have a group ID", task.id);
+	// }
 }
 
 export function validatePlanningResult(plan: PlanningResult): void {

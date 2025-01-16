@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useWorkspace } from "@/app/boss-mod/contexts/workspace";
 import { useServices } from "@/app/boss-mod/contexts/service-context";
-import type { ThoughtNode } from "@/app/boss-mod/types";
+import type { TaskNode } from "@/app/boss-mod/types";
 import type { PlanningState } from "./usePlanningState";
 
 interface UsePlanningSessionProps {
@@ -13,7 +13,7 @@ interface UsePlanningSessionProps {
 		pauseThinking: () => void;
 		resumeThinking: () => void;
 		updateSession: (session: any) => void;
-		updateThoughts: (thoughts: ThoughtNode[]) => void;
+		updateThoughts: (thoughts: TaskNode[]) => void;
 		clearSession: () => void;
 		setGoal: (goal: string) => void;
 		setTaskSummary: (summary: string) => void;

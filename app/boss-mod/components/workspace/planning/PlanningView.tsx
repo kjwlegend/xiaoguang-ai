@@ -4,35 +4,27 @@ import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { usePlanningState } from "./hooks/usePlanningState";
 import { usePlanningSession } from "./hooks/usePlanningSession";
-import { useThoughtManagement } from "./hooks/useThoughtManagement";
 import { useEventHandling } from "./hooks/useEventHandling";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingState } from "./components/LoadingState";
-import { ThoughtNode } from "./components/ThoughtNode";
+import { TaskGroupNode } from "./components/TaskGroupNode";
 import { ThinkingIndicator } from "./components/ThinkingIndicator";
 import { PlanningControls } from "./components/PlanningControls";
 import { useServices } from "@/app/boss-mod/contexts/service-context";
+import { useWorkspace } from "@/app/boss-mod/contexts/workspace";
 
 export function PlanningView() {
 	const [currentPrompt, setCurrentPrompt] = useState("");
 	const { isReady } = useServices();
+	const { state: workspaceState } = useWorkspace();
 
-	// 使用自定义hooks
 	const { state, actions } = usePlanningState();
 	const planningSession = usePlanningSession({ state, actions });
-	const thoughtManagement = useThoughtManagement({
-		session: state.session,
-		updateThoughts: actions.updateThoughts,
-	});
 
-	// 事件处理
 	useEventHandling({
-		updateThoughts: actions.updateThoughts,
-		setTaskSummary: actions.setTaskSummary,
 		stopThinking: actions.stopThinking,
 	});
 
-	// 处理函数
 	const handleStart = async () => {
 		await planningSession.startSession(currentPrompt);
 	};
@@ -59,13 +51,12 @@ export function PlanningView() {
 				<ScrollArea className="flex-1">
 					<div className="space-y-4 pr-4">
 						{state.isThinking && <ThinkingIndicator />}
-						{state.session?.thoughts.map((thought) => (
-							<ThoughtNode
-								key={thought.id}
-								thought={thought}
-								onApprove={planningSession.approveTask}
-								onReject={planningSession.rejectTask}
-								level={0}
+						{workspaceState.currentPlan?.taskGroups.map((group) => (
+							<TaskGroupNode
+								key={group.id}
+								group={group}
+								onApproveTask={planningSession.approveTask}
+								onRejectTask={planningSession.rejectTask}
 							/>
 						))}
 					</div>

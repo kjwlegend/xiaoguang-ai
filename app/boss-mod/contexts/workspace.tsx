@@ -25,6 +25,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 		actions: [],
 		files: [],
 		metadata: {},
+		currentPlan: undefined,
 	});
 
 	useEffect(() => {
@@ -34,6 +35,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 		// 监听状态更新
 		const handleStateUpdate = (newState: WorkspaceState) => {
 			setState(newState);
+			console.log("newState", newState);
 		};
 
 		workspaceManager.on("state:updated", handleStateUpdate);

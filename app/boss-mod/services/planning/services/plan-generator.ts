@@ -32,23 +32,27 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 
 			// 发出开始事件
 			this.emit(EVENTS.PLAN.STARTED, {
-				planId: IdGenerator.generateTaskId("plan"),
+				planId: IdGenerator.generatePlanId(),
 				context,
 			});
 
 			// 生成初始计划
 			const initialPlan = await this.generateInitialPlan(context);
 
+			console.log("initialPlan", initialPlan);
+
 			// 验证计划
 			validatePlanningResult(initialPlan);
 
-			// 优化计划
-			const finalPlan = await this.optimizePlan(initialPlan, context);
+			// // 优化计划
+			// const finalPlan = await this.optimizePlan(initialPlan, context);
+
+			// console.log("finalPlan", finalPlan);
 
 			// 发出完成事件
-			this.emit(EVENTS.PLAN.COMPLETED, finalPlan);
+			this.emit(EVENTS.PLAN.COMPLETED, initialPlan);
 
-			return finalPlan;
+			return initialPlan;
 		} catch (error) {
 			const planError = new PlanGenerationError(
 				"Failed to generate plan" +
@@ -89,11 +93,14 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		// 调用 LLM 生成计划
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
-			{ model: context.model as ModelType },
+			{ model: "gpt-4o-mini" as ModelType },
 		);
 
+		const parsedResponse = this.parsePlanResponse(response.content);
+
+		// console.log("parsedResponse", parsedResponse);
 		// 解析响应
-		return this.parsePlanResponse(response.content);
+		return parsedResponse;
 	}
 
 	private async analyzePlan(plan: PlanningResult): Promise<any> {
@@ -123,7 +130,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
 			{
-				model: "gpt-4o",
+				model: "gpt-4o-mini",
 			},
 		);
 
@@ -150,6 +157,9 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
       Task ID rules:
       1. Task IDs must be unique strings
       2. Task IDs must start from 01 and increment sequentially
+
+      Task Status rules:
+      1. Task Status must be created
       
       Group ID rules:
       1. Group IDs must be unique strings
@@ -173,6 +183,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
                 "title": "string",
                 "description": "string",
                 "type": "task",
+                "status": "created",
                 "dependencies": ["string"],
                 "metadata": {}
               }
@@ -188,6 +199,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
                 "description": "string",
                 "type": "task",
                 "dependencies": ["string"],
+                "status": "created",
                 "metadata": {}
               }
             ]
@@ -237,7 +249,19 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 
 	private parsePlanResponse(content: string): PlanningResult {
 		try {
-			const plan = JSON.parse(content);
+			// 预处理 LLM 返回的内容
+			const jsonContent = this.extractJsonFromLLMResponse(content);
+			const plan = JSON.parse(jsonContent);
+
+			// 验证必要字段
+			if (!plan.taskGroups || !Array.isArray(plan.taskGroups)) {
+				throw new Error("Invalid plan format: missing or invalid taskGroups");
+			}
+
+			if (!plan.taskSummary) {
+				throw new Error("Invalid plan format: missing taskSummary");
+			}
+
 			return plan;
 		} catch (error) {
 			throw new PlanGenerationError(
@@ -249,12 +273,39 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 
 	private parseAnalysisResponse(content: string): any {
 		try {
-			return JSON.parse(content);
+			const jsonContent = this.extractJsonFromLLMResponse(content);
+			return JSON.parse(jsonContent);
 		} catch (error) {
 			throw new PlanGenerationError(
 				"Failed to parse analysis response",
 				error instanceof Error ? error : undefined,
 			);
 		}
+	}
+
+	private extractJsonFromLLMResponse(content: string): string {
+		try {
+			// 移除可能的 markdown 代码块标记
+			const jsonMatch = content.match(/```(?:json)?\s*({[\s\S]*?})\s*```/);
+			if (jsonMatch && jsonMatch[1]) {
+				return jsonMatch[1];
+			}
+
+			// 如果没有代码块标记，尝试直接解析
+			const possibleJson = content.trim();
+			if (possibleJson.startsWith("{") && possibleJson.endsWith("}")) {
+				return possibleJson;
+			}
+
+			throw new Error("Could not find valid JSON in LLM response");
+		} catch (error) {
+			console.error("[PlanGenerator] JSON extraction failed:", error);
+			throw error;
+		}
+	}
+
+	// 计算一个plan 中一共有多少个task
+	countTasks(plan: PlanningResult): number {
+		return plan.taskGroups.reduce((acc, group) => acc + group.tasks.length, 0);
 	}
 }

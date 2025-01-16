@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="a0BAO25TGgGFTJpBH8ak" name="Page-1">
-        <mxGraphModel dx="4663" dy="2739" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+        <mxGraphModel dx="4465" dy="2629" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -32,7 +32,7 @@
                 <mxCell id="4" value="任务队列" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="780" y="290" width="115" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="5" value="execution" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                <mxCell id="5" value="Execution" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-1409.86" y="-950" width="1389.86" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="31" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" parent="1" source="6" target="30" edge="1">
@@ -52,11 +52,6 @@
                 <mxCell id="8" value="分析" style="whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-1539.8600000000001" y="-870" width="120" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="37" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" parent="1" target="11" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-1249.8599999999997" y="250" as="sourcePoint"/>
-                    </mxGeometry>
-                </mxCell>
                 <mxCell id="43" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.25;entryDx=0;entryDy=0;elbow=vertical;" parent="1" source="9" target="27" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <mxPoint x="-1319.8600000000001" y="-750" as="targetPoint"/>
@@ -74,12 +69,6 @@
                 </mxCell>
                 <mxCell id="10" value="反思" style="whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-1309.8600000000001" y="-450" width="120" height="60" as="geometry"/>
-                </mxCell>
-                <mxCell id="40" style="edgeStyle=orthogonalEdgeStyle;html=1;" parent="1" source="11" target="39" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-                <mxCell id="11" value="输出" style="whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1309.8600000000001" y="290" width="120" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="14" value="&lt;div style=&quot;color: rgb(214, 214, 221); background-color: rgb(24, 24, 24); font-family: Consolas, &amp;quot;Courier New&amp;quot;, monospace; font-weight: normal; font-size: 14px; line-height: 19px;&quot;&gt;&lt;div&gt;&lt;span style=&quot;color: #6d6d6d;font-style: italic;&quot;&gt;// 队列状态&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;color: #83d6c5;&quot;&gt;export&lt;/span&gt;&lt;span style=&quot;color: #d6d6dd;&quot;&gt; &lt;/span&gt;&lt;span style=&quot;color: #82d2ce;&quot;&gt;type&lt;/span&gt;&lt;span style=&quot;color: #d6d6dd;&quot;&gt; &lt;/span&gt;&lt;span style=&quot;color: #efb080;&quot;&gt;QueueStatus&lt;/span&gt;&lt;span style=&quot;color: #d6d6dd;&quot;&gt; = &lt;/span&gt;&lt;span style=&quot;color: #e394dc;&quot;&gt;&quot;idle&quot;&lt;/span&gt;&lt;span style=&quot;color: #d6d6dd;&quot;&gt; | &lt;/span&gt;&lt;span style=&quot;color: #e394dc;&quot;&gt;&quot;processing&quot;&lt;/span&gt;&lt;span style=&quot;color: #d6d6dd;&quot;&gt; | &lt;/span&gt;&lt;span style=&quot;color: #e394dc;&quot;&gt;&quot;paused&quot;&lt;/span&gt;&lt;span style=&quot;color: #d6d6dd;&quot;&gt;;&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;" style="text;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="1050" y="260" width="110" height="150" as="geometry"/>
@@ -120,15 +109,6 @@
                 <mxCell id="32" value="获取可用工具" style="whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-1309.8600000000001" y="-660" width="120" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="42" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" parent="1" source="39" target="41" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-                <mxCell id="39" value="事件发出" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;rounded=0;sketch=0;" parent="1" vertex="1">
-                    <mxGeometry x="-1079.8600000000001" y="290" width="120" height="60" as="geometry"/>
-                </mxCell>
-                <mxCell id="41" value="任务完成" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;rounded=0;sketch=0;" parent="1" vertex="1">
-                    <mxGeometry x="-879.86" y="290" width="120" height="60" as="geometry"/>
-                </mxCell>
                 <mxCell id="48" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" parent="1" source="45" target="47" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
@@ -143,6 +123,48 @@
                 </mxCell>
                 <mxCell id="51" value="选取工具&lt;br&gt;工具不可用时&amp;nbsp;&lt;br&gt;查找替代工具" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" parent="1" vertex="1">
                     <mxGeometry x="-550" y="-750" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="56" value="Plan" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-1409.86" y="90" width="1389.86" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="57" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="58" target="61">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="58" value="发出事件" style="whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-1330.0000000000002" y="510" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="59" value="记忆" style="whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-1330.0000000000002" y="700" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="60" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="61" target="59">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="61" value="反思" style="whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-1330.0000000000002" y="610" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="62" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="63" target="65">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="63" value="生成计划" style="whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-1330.0000000000002" y="190" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="64" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="65" target="67">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="69" style="edgeStyle=none;html=1;" edge="1" parent="1" source="65" target="68">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="65" value="注册事件" style="whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-1330.0000000000002" y="290" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="66" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="67" target="58">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="67" value="更新状态" style="whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-1330.0000000000002" y="400" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="68" value="&lt;div style=&quot;color: rgb(214, 214, 221); background-color: rgb(24, 24, 24); font-family: Consolas, &amp;quot;Courier New&amp;quot;, monospace; font-size: 14px; line-height: 19px;&quot;&gt;&lt;span style=&quot;color: #aa9bf5;&quot;&gt;taskManager&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;background-color: rgb(24, 24, 24); font-family: Consolas, &amp;quot;Courier New&amp;quot;, monospace; font-size: 14px; line-height: 19px;&quot;&gt;&lt;font color=&quot;#aa9bf5&quot;&gt;增加&lt;/font&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+                    <mxGeometry x="-995" y="290" width="120" height="60" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>

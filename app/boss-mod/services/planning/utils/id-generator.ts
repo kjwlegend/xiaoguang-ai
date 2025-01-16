@@ -13,10 +13,14 @@ export class IdGenerator {
 		project: "P",
 		plan: "PL",
 	};
-
 	static generateId(type: IdType, originalId?: string): string {
 		const prefix = this.prefixMap[type];
-		const timestamp = Date.now();
+
+		// Check if originalId already starts with the correct prefix
+		if (originalId && originalId.startsWith(prefix)) {
+			return originalId;
+		}
+
 		const random = Math.random().toString(36).slice(2, 7);
 		const counter =
 			type === "task"
@@ -26,21 +30,21 @@ export class IdGenerator {
 					: "";
 		const original = originalId ? `-${originalId}` : "";
 
-		const id = `${prefix}${original}-${timestamp}${counter ? `-${counter}` : ""}-${random}`;
+		const id = `${prefix}${original}${counter ? `-${counter}` : ""}-${random}`;
 		this.registerUsedId(id);
 		return id;
 	}
 
-	static generateTaskId(prefix = "task"): string {
-		return this.generateId("task", prefix);
+	static generateTaskId(originalId?: string): string {
+		return this.generateId("task", originalId);
 	}
 
 	static generateProjectId(): string {
 		return this.generateId("project");
 	}
 
-	static generateGroupId(): string {
-		return this.generateId("group");
+	static generateGroupId(originalId?: string): string {
+		return this.generateId("group", originalId);
 	}
 
 	static generatePlanId(): string {

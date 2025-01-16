@@ -31,9 +31,10 @@ export interface BaseTask {
 	metadata?: TaskMetadata;
 }
 
-export interface ThoughtNode extends BaseTask {
+// 统一的任务节点类型
+export interface TaskNode extends BaseTask {
 	content: string;
 	timestamp: string;
-	children?: ThoughtNode[];
-	taskSummary?: string;
+	children?: TaskNode[];
+	groupId?: string;
 }

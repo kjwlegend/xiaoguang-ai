@@ -10,6 +10,7 @@ import { StateManager } from "./services/state-manager";
 import { EventHandler } from "./services/event-handler";
 import { LLMService } from "@/app/services/llm/types";
 import { EVENTS, PLANNING_STATUS } from "./constants";
+import { IdGenerator } from "./utils/id-generator";
 
 export class PlanningService extends EventEmitter implements IPlanningService {
 	private planGenerator: PlanGenerator;
@@ -48,6 +49,7 @@ export class PlanningService extends EventEmitter implements IPlanningService {
 
 			// 生成计划
 			const plan = await this.planGenerator.generatePlan(context);
+			const taskCount = this.planGenerator.countTasks(plan);
 
 			// 注册任务
 			this.taskRegistrar.registerTasks(plan);
@@ -56,11 +58,12 @@ export class PlanningService extends EventEmitter implements IPlanningService {
 			this.stateManager.updateState({
 				currentPlan: plan,
 				status: PLANNING_STATUS.IDLE,
+				taskIdCounter: taskCount,
 			});
 
 			// 发出计划创建事件
 			this.emit(EVENTS.PROJECT.PLAN_CREATED, {
-				projectId: context.projectId,
+				projectId: IdGenerator.generateProjectId(),
 				plan,
 			});
 

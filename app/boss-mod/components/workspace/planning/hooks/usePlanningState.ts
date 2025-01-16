@@ -1,13 +1,13 @@
 // hooks/usePlanningState.ts
 import { useReducer, useCallback } from "react";
-import type { ThoughtNode } from "@/app/boss-mod/types";
+import type { TaskNode } from "@/app/boss-mod/types";
 
 // 会话状态类型
 export interface ThinkingSession {
 	id: string;
 	goal: string;
 	status: "thinking" | "paused" | "completed";
-	thoughts: ThoughtNode[];
+	thoughts: TaskNode[];
 	taskSummary: string;
 }
 
@@ -26,7 +26,7 @@ export type PlanningAction =
 	| { type: "PAUSE_THINKING" }
 	| { type: "RESUME_THINKING" }
 	| { type: "UPDATE_SESSION"; session: ThinkingSession }
-	| { type: "UPDATE_THOUGHTS"; thoughts: ThoughtNode[] }
+	| { type: "UPDATE_THOUGHTS"; thoughts: TaskNode[] }
 	| { type: "CLEAR_SESSION" }
 	| { type: "SET_GOAL"; goal: string }
 	| { type: "SET_TASK_SUMMARY"; summary: string };
@@ -174,7 +174,7 @@ export function usePlanningState() {
 			dispatch({ type: "UPDATE_SESSION", session });
 		}, []),
 
-		updateThoughts: useCallback((thoughts: ThoughtNode[]) => {
+		updateThoughts: useCallback((thoughts: TaskNode[]) => {
 			dispatch({ type: "UPDATE_THOUGHTS", thoughts });
 		}, []),
 

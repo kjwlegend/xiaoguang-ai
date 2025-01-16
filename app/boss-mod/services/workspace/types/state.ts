@@ -1,4 +1,4 @@
-import { ThoughtNode } from "@/app/boss-mod/types";
+import { TaskNode } from "@/app/boss-mod/types";
 import { TaskMemory } from "../../memory/types";
 import { ActionNode } from "../../execution/types";
 import { FileNode } from "@/app/boss-mod/components/output/FileTree";
@@ -23,7 +23,7 @@ export interface WorkspaceCoreState {
 
 // 内容状态
 export interface WorkspaceContentState {
-	thoughts: ThoughtNode[];
+	thoughts: TaskNode[];
 	memories: TaskMemory[];
 	actions: ActionNode[];
 }

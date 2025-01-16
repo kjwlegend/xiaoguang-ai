@@ -1,5 +1,4 @@
-import type { PlanningTask } from "../types";
-import type { PlanningResult } from "../../../types";
+import type { PlanningResult, PlanningTask } from "../types";
 import type { TaskManager } from "../../tasks/manager";
 import { TaskValidationError } from "../errors";
 import { validateTask } from "../utils/validation";
@@ -42,56 +41,44 @@ export class TaskRegistrar extends EventEmitter implements ITaskRegistrar {
 		}
 
 		// 第一遍遍历：创建ID映射
-		plan.taskGroups.forEach((group) => {
-			group.tasks.forEach((task) => {
-				const originalId = task.id;
-				if (!originalId || IdGenerator.isIdUsed(originalId)) {
-					const newId = IdGenerator.generateTaskId();
-					this.idMapping.set(originalId || `temp_${Date.now()}`, newId);
-				} else {
-					this.idMapping.set(originalId, originalId);
-				}
-				IdGenerator.registerUsedId(this.idMapping.get(originalId)!);
-			});
-		});
-
-		// 处理每个任务组
-		plan.taskGroups = plan.taskGroups.map((group) => {
-			// 生成或验证组 ID
-			const groupId = group.id || IdGenerator.generateGroupId();
+		const updatedGroups = plan.taskGroups.map((group) => {
+			// 生成新的组ID，保留原始ID信息
+			const groupId = IdGenerator.generateId("group", group.id);
 			IdGenerator.registerUsedId(groupId);
 
 			// 处理组内任务
 			const tasks = group.tasks.map((task) => {
-				const originalId = task.id;
-				const newId = this.idMapping.get(originalId || `temp_${Date.now()}`)!;
+				// 生成新的任务ID，保留原始ID信息
+				const newId = IdGenerator.generateId("task", task.id);
+				IdGenerator.registerUsedId(newId);
 
-				// 更新依赖关系
-				const updatedDependencies = task.dependencies
-					.map((depId) => {
-						const mappedId = this.idMapping.get(depId);
-						if (!mappedId) {
-							console.warn(`Unknown dependency ID: ${depId}, removing it`);
-							return null;
-						}
-						return mappedId;
-					})
-					.filter((id): id is string => id !== null);
+				// 将新旧ID添加到映射表，用于更新依赖关系
+				this.idMapping.set(task.id, newId);
 
 				return {
 					...task,
 					id: newId,
 					groupId,
-					dependencies: updatedDependencies,
+					dependencies: task.dependencies,
 				};
 			});
 
-			return {
-				...group,
-				id: groupId,
-				tasks,
-			};
+			return { ...group, id: groupId, tasks };
 		});
+
+		// 直接赋值给 plan.taskGroups
+		plan.taskGroups = updatedGroups;
+
+		// 更新依赖关系
+		plan.taskGroups = plan.taskGroups.map((group) => ({
+			...group,
+			tasks: group.tasks.map((task) => ({
+				...task,
+				dependencies: task.dependencies
+					.map((depId) => this.idMapping.get(depId))
+					.filter((id): id is string => !!id),
+			})),
+		}));
 
 		// 注册所有任务
 		plan.taskGroups.forEach((group) => {
@@ -136,7 +123,7 @@ export class TaskRegistrar extends EventEmitter implements ITaskRegistrar {
 		// 注册到任务管理器
 		this.taskManager.addTask({
 			...task,
-			status: task.status || "pending",
+			status: task.status || "created",
 			metadata: {
 				...task.metadata,
 				attempts: 0,
@@ -186,6 +173,7 @@ export class TaskRegistrar extends EventEmitter implements ITaskRegistrar {
 		// 更新任务状态
 		this.taskManager.updateTaskStatus(taskId, "rejected", {
 			rejectedAt: Date.now(),
+
 			rejectionReason: reason,
 		});
 

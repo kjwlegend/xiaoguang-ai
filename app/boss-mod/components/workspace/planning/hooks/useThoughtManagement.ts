@@ -1,10 +1,10 @@
 import { useCallback } from "react";
-import type { ThoughtNode } from "@/app/boss-mod/types";
+import type { TaskNode } from "@/app/boss-mod/types";
 import type { ThinkingSession } from "./usePlanningState";
 
 interface UseThoughtManagementProps {
 	session: ThinkingSession | null;
-	updateThoughts: (thoughts: ThoughtNode[]) => void;
+	updateThoughts: (thoughts: TaskNode[]) => void;
 }
 
 export function useThoughtManagement({
@@ -13,23 +13,20 @@ export function useThoughtManagement({
 }: UseThoughtManagementProps) {
 	// 添加新的思维节点
 	const addThought = useCallback(
-		(
-			parentId: string | null,
-			thought: Omit<ThoughtNode, "id" | "timestamp">,
-		) => {
+		(parentId: string | null, thought: Omit<TaskNode, "id" | "timestamp">) => {
 			if (!session) return;
 
-			const newThought: ThoughtNode = {
+			const newThought: TaskNode = {
 				...thought,
 				id: `thought-${Date.now()}`,
 				timestamp: new Date().toISOString(),
 			};
 
 			const updateThoughtTree = (
-				nodes: ThoughtNode[],
+				nodes: TaskNode[],
 				parentId: string | null,
-				newNode: ThoughtNode,
-			): ThoughtNode[] => {
+				newNode: TaskNode,
+			): TaskNode[] => {
 				if (!parentId) {
 					return [...nodes, newNode];
 				}
@@ -63,10 +60,10 @@ export function useThoughtManagement({
 
 	// 更新思维节点
 	const updateThought = useCallback(
-		(thoughtId: string, updates: Partial<ThoughtNode>) => {
+		(thoughtId: string, updates: Partial<TaskNode>) => {
 			if (!session) return;
 
-			const updateNode = (nodes: ThoughtNode[]): ThoughtNode[] => {
+			const updateNode = (nodes: TaskNode[]): TaskNode[] => {
 				return nodes.map((node) => {
 					if (node.id === thoughtId) {
 						return { ...node, ...updates };
@@ -92,7 +89,7 @@ export function useThoughtManagement({
 		(thoughtId: string) => {
 			if (!session) return;
 
-			const removeNode = (nodes: ThoughtNode[]): ThoughtNode[] => {
+			const removeNode = (nodes: TaskNode[]): TaskNode[] => {
 				return nodes
 					.filter((node) => node.id !== thoughtId)
 					.map((node) => {
@@ -119,10 +116,10 @@ export function useThoughtManagement({
 
 	// 获取特定思维节点
 	const getThought = useCallback(
-		(thoughtId: string): ThoughtNode | null => {
+		(thoughtId: string): TaskNode | null => {
 			if (!session) return null;
 
-			const findThought = (nodes: ThoughtNode[]): ThoughtNode | null => {
+			const findThought = (nodes: TaskNode[]): TaskNode | null => {
 				for (const node of nodes) {
 					if (node.id === thoughtId) return node;
 					if (node.children) {
