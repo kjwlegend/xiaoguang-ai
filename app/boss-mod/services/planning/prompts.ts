@@ -4,9 +4,9 @@ interface PromptParams {
 	constraints?: string[];
 	examples?: string[];
 }
-import { PlanningContext } from "./index";
+import { PlanningContext } from "./types";
 
-import { type PlanningResult } from "@/app/boss-mod/types";
+import { type PlanningResult } from "./types";
 
 export function generatePrompt(params: PromptParams): string {
 	return `

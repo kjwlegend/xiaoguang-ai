@@ -12,7 +12,7 @@ import { storage } from "../storage/indexed-db";
 import { nanoid } from "nanoid";
 import { OutputEvents } from "./types";
 import path from "path";
-import { PlanningResult } from "../../types";
+import { PlanningResult } from "../planning/types";
 
 export class OutputServiceImpl extends EventEmitter implements OutputService {
 	constructor() {

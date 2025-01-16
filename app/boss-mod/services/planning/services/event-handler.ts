@@ -1,5 +1,4 @@
 import type { TaskStatus } from "../../tasks/types";
-import type { PlanningResult } from "../../../types";
 import type { TaskManager } from "../../tasks/manager";
 import type { TaskQueue } from "../../tasks/queue";
 import type { StateManager } from "./state-manager";

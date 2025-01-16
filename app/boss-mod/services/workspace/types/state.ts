@@ -3,6 +3,7 @@ import { TaskMemory } from "../../memory/types";
 import { ActionNode } from "../../execution/types";
 import { FileNode } from "@/app/boss-mod/components/output/FileTree";
 import type { FileMetadata } from "../../storage/types";
+import { PlanningResult } from "../../planning/types";
 
 export type WorkspaceStatus =
 	| "thinking"
@@ -17,6 +18,7 @@ export interface WorkspaceCoreState {
 	status: WorkspaceStatus;
 	projectId: string;
 	taskSummary: string;
+	currentPlan?: PlanningResult;
 }
 
 // 内容状态

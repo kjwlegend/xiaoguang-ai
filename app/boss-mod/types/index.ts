@@ -8,7 +8,7 @@ export interface BaseMetaData {
 	updatedAt: number;
 }
 
-interface MetaData extends BaseMetaData {
+export interface MetaData extends BaseMetaData {
 	type?: string;
 	estimatedTime?: string;
 	domain?: string;
@@ -36,20 +36,4 @@ export interface ThoughtNode extends BaseTask {
 	timestamp: string;
 	children?: ThoughtNode[];
 	taskSummary?: string;
-}
-
-// Planning 相关类型
-export interface PlanningTask extends BaseTask {
-	groupId: string;
-	subTasks?: PlanningTask[];
-}
-
-export interface PlanningResult {
-	taskGroups: Array<{
-		id: string;
-		title: string;
-		tasks: PlanningTask[];
-	}>;
-	taskSummary: string;
-	metadata: MetaData;
 }

@@ -18,15 +18,30 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
 	const [isReady, setIsReady] = useState(false);
 
 	useEffect(() => {
-		// 初始化服务
-		serviceManager.initialize().then(() => {
-			setIsReady(true);
-		});
+		let isMounted = true;
+
+		async function initializeServices() {
+			try {
+				await serviceManager.initialize();
+				if (isMounted) {
+					setIsReady(true);
+				}
+			} catch (error) {
+				console.error("服务初始化失败:", error);
+			}
+		}
+
+		initializeServices();
 
 		return () => {
+			isMounted = false;
 			serviceManager.cleanup();
 		};
 	}, []);
+
+	if (!isReady) {
+		return <div>服务正在初始化...</div>; // 或使用加载组件
+	}
 
 	return (
 		<ServicesContext.Provider value={{ services: serviceManager, isReady }}>

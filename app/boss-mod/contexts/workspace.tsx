@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { type WorkspaceState } from "../services/workspace/types";
 import { workspaceManager } from "../services/workspace/manager";
+import { StoredFile } from "../services/storage/types";
 
 interface WorkspaceContextValue {
 	state: WorkspaceState;
 	updateState: (updates: Partial<WorkspaceState>) => Promise<void>;
 	saveFile: (path: string, content: string) => Promise<void>;
 	readFile: (path: string) => Promise<string>;
-	listFiles: () => Promise<string[]>;
+	listFiles: () => Promise<StoredFile[]>;
 	clear: () => Promise<void>;
 }
 
@@ -23,6 +24,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 		memories: [],
 		actions: [],
 		files: [],
+		metadata: {},
 	});
 
 	useEffect(() => {

@@ -1,4 +1,4 @@
-import { ExecutionStep } from "../../types";
+import { ExecutionStep } from "./types/execution";
 import { ReflectionResult } from "./types";
 
 interface AnalysisResult {
@@ -162,7 +162,7 @@ export function parseReflectionResponse(content: string): ReflectionResult {
 			learnings: [
 				{
 					concept: "Error Handling",
-					context: "Response parsing failure",
+					description: "Response parsing failure",
 					importance: 5,
 				},
 			],

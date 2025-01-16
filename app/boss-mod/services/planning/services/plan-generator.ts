@@ -1,6 +1,6 @@
 import type { PlanningContext, PlanningTask } from "../types";
-import type { PlanningResult } from "../../../types";
-import type { LLMService } from "@/app/services/llm/types";
+import type { PlanningResult } from "../types";
+import type { LLMService, ModelType } from "@/app/services/llm/types";
 import { PlanGenerationError } from "../errors";
 import {
 	validatePlanningContext,
@@ -51,7 +51,8 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 			return finalPlan;
 		} catch (error) {
 			const planError = new PlanGenerationError(
-				"Failed to generate plan",
+				"Failed to generate plan" +
+					(error instanceof Error ? error.message : ""),
 				error instanceof Error ? error : undefined,
 			);
 			this.emit(EVENTS.PLAN.FAILED, { error: planError, context });
@@ -88,9 +89,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		// 调用 LLM 生成计划
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
-			{
-				model: "gpt-4o",
-			},
+			{ model: context.model as ModelType },
 		);
 
 		// 解析响应
@@ -142,7 +141,26 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
       2. Define specific tasks within each group
       3. Establish dependencies between tasks
       4. Consider the given constraints
+
+      Important rules:
+      1. For simple tasks (estimated < 1 day), use a single task group
+      2. Only split into multiple groups when tasks have clearly different technical domains or execution phases
+      3. Prioritize simple task structure
       
+      Task ID rules:
+      1. Task IDs must be unique strings
+      2. Task IDs must start from 01 and increment sequentially
+      
+      Group ID rules:
+      1. Group IDs must be unique strings
+      2. Group IDs must start from 01 and increment sequentially
+      
+      Task Summary rules:
+      1. Keep summaries concise, under 10 words
+      2. Avoid special symbols
+      3. Use as filename, avoid spaces and keep minimal
+
+
       Respond in the following JSON format:
       {
         "taskGroups": [
@@ -175,6 +193,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
             ]
           }
         ]
+		  "taskSummary": "string",
       }
     `;
 	}

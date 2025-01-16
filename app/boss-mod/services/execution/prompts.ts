@@ -1,6 +1,6 @@
 import { type Task } from "../tasks/types";
 import { type Tool } from "../tools/types";
-import { type TaskMemory } from "../../types";
+import { type TaskMemory } from "../memory/types";
 import { type TaskAnalysisHistory } from "./types";
 export const ANALYSIS_PROMPT = (
 	task: Task,
@@ -183,8 +183,6 @@ You are analyzing the execution results of a task. Please provide a structured a
 
 Task Information:
 - Description: ${task.description}
-- Type: ${task.metadata?.type || "general"}
-- Domain: ${task.metadata?.domain || "general"}
 
 Execution Results:
 ${JSON.stringify(results, null, 2)}
@@ -213,7 +211,7 @@ Analyze the results and respond in this exact format:
   "learnings": [             // Key learnings for future tasks
     {
       "concept": string,     // What was learned
-      "context": string,     // When to apply this learning
+      "description": string,     // When to apply this learning
       "importance": number   // 1-5 rating
     }
   ],

@@ -1,9 +1,5 @@
-import type {
-	IWorkspaceFileSystem,
-	IWorkspaceEventManager,
-	StoredFile,
-	FileMetadata,
-} from "../types";
+import type { IWorkspaceFileSystem, IWorkspaceEventManager } from "../types";
+import { type StoredFile, type FileMetadata } from "../../storage/types";
 import { storage } from "../../storage/indexed-db";
 
 export class WorkspaceFileSystem implements IWorkspaceFileSystem {
@@ -28,12 +24,14 @@ export class WorkspaceFileSystem implements IWorkspaceFileSystem {
 
 			// 保存文件
 			const file: StoredFile = {
+				id: crypto.randomUUID(),
 				path: normalizedPath,
 				content,
 				metadata,
+				lastModified: Date.now(),
 			};
 
-			await storage.writeFile(normalizedPath, file);
+			await storage.saveFile(normalizedPath, file);
 			await this.buildFileTree();
 
 			this.eventManager.emit("file:saved", file);
@@ -110,7 +108,7 @@ export class WorkspaceFileSystem implements IWorkspaceFileSystem {
 				updated: Date.now(),
 			};
 
-			await storage.writeFile(normalizedPath, {
+			await storage.saveFile(normalizedPath, {
 				...file,
 				metadata: updatedMetadata,
 			});

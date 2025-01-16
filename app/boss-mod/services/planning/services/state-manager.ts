@@ -1,5 +1,5 @@
 import type { PlanningState } from "../types";
-import type { PlanningResult } from "../../../types";
+import type { PlanningResult } from "../types";
 import { StateError } from "../errors";
 import { EVENTS, STORAGE_KEYS, PLANNING_STATUS } from "../constants";
 import { EventEmitter } from "events";

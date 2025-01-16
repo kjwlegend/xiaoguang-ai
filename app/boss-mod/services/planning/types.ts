@@ -1,6 +1,23 @@
-import type { BaseTask, PlanningResult } from "../../types";
+import type { BaseTask } from "../../types";
 import type { TaskStatus } from "../tasks/types";
 import type { ModelType } from "../../components/agent-control/AgentControlPanel";
+import type { MetaData } from "../../types";
+
+// Planning 相关类型
+export interface PlanningTask extends BaseTask {
+	groupId: string;
+	subTasks?: PlanningTask[];
+}
+
+export interface PlanningResult {
+	taskGroups: Array<{
+		id: string;
+		title: string;
+		tasks: PlanningTask[];
+	}>;
+	taskSummary: string;
+	metadata: MetaData;
+}
 
 // Planning 上下文
 export interface PlanningContext {

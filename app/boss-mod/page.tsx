@@ -1,7 +1,7 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PlanningView } from "./components/workspace/PlanningView";
+import { PlanningView } from "./components/workspace/planning/PlanningView";
 import { MemoryView } from "./components/workspace/MemoryView";
 import { ActionsView } from "./components/workspace/ActionsView";
 

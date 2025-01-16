@@ -8,7 +8,7 @@ export async function POST(request: Request) {
 
 		const llmService = new OpenAIService(
 			process.env.OPENAI_API_KEY || "",
-			config.baseUrl || "",
+			config.baseUrl + "/v1" || "",
 		);
 
 		const { messages, config: llmConfig } = await request.json();

@@ -7,17 +7,12 @@ import { SystemStatus } from "./SystemStatus";
 
 import { useState, useEffect } from "react";
 import { Play, Pause, RotateCcw } from "lucide-react";
-import type {
-	BaseTask,
-	PlanningResult,
-	TaskStatus,
-	TaskType,
-} from "@/app/boss-mod/types";
+import type { BaseTask } from "@/app/boss-mod/types";
+import { PlanningResult } from "../../services/planning/types";
+import { TaskType, TaskStatus, Task } from "../../services/tasks/types";
 import { useWorkspace } from "../../contexts/workspace";
 import { storage } from "../../services/storage/indexed-db";
 import { useToast } from "@/hooks/use-toast";
-import { PlanningService, Task } from "@/app/boss-mod/services/planning";
-import { TaskManager } from "@/app/boss-mod/services/tasks/manager";
 import { memoryService } from "@/app/boss-mod/services/memory";
 import type { MemoryService } from "@/app/boss-mod/services/memory/types";
 import { UserStats, useChatBalanceStore } from "./UserStats";
@@ -84,9 +79,9 @@ export function AgentControlPanel() {
 			// 如果任务被批准且系统未暂停,则执行该任务
 		};
 
-		// 注册事件监听器
-		taskManager.on("taskAdded", handleTaskAdded);
-		taskManager.on("taskUpdated", handleTaskUpdated);
+		// // 注册事件监听器
+		// taskManager.on("taskAdded", handleTaskAdded);
+		// taskManager.on("taskUpdated", handleTaskUpdated);
 
 		// 清理函数,移除事件监听器
 		return () => {
@@ -101,33 +96,33 @@ export function AgentControlPanel() {
 		const handlePlanStateUpdated = async (plan: PlanningResult) => {
 			console.log("[AgentControl] Plan state updated:", plan);
 
-			const updatedThoughts = plan.taskGroups.map((group) => ({
-				id: group.id,
-				type: "task_group" as TaskType,
-				title: group.title,
-				content: group.title,
-				description: group.title,
-				status: "pending" as TaskStatus,
-				timestamp: new Date().toISOString(),
-				priority: 1,
-				dependencies: [],
-				children: group.tasks.map((task) => ({
-					id: task.id,
-					type: "task" as TaskType,
-					title: task.title,
-					content: task.description,
-					description: task.description,
-					status: task.status,
-					timestamp: new Date().toISOString(),
-					dependencies: task.dependencies || [],
-					metadata: {
-						groupId: group.id,
-						dependencies: task.dependencies,
-					},
-				})),
-			})) as ThoughtNode[];
+			// const updatedThoughts = plan.taskGroups.map((group) => ({
+			// 	id: group.id,
+			// 	type: "task_group" as TaskType,
+			// 	title: group.title,
+			// 	content: group.title,
+			// 	description: group.title,
+			// 	status: "pending" as TaskStatus,
+			// 	timestamp: new Date().toISOString(),
+			// 	priority: 1,
+			// 	dependencies: [],
+			// 	children: group.tasks.map((task) => ({
+			// 		id: task.id,
+			// 		type: "task" as TaskType,
+			// 		title: task.title,
+			// 		content: task.description,
+			// 		description: task.description,
+			// 		status: task.status,
+			// 		timestamp: new Date().toISOString(),
+			// 		dependencies: task.dependencies || [],
+			// 		metadata: {
+			// 			groupId: group.id,
+			// 			dependencies: task.dependencies,
+			// 		},
+			// 	})),
+			// })) as ThoughtNode[];
 
-			await updateState({ thoughts: updatedThoughts });
+			// await updateState({ thoughts: updatedThoughts });
 		};
 
 		planningService.on("planStateUpdated", handlePlanStateUpdated);
@@ -213,8 +208,7 @@ export function AgentControlPanel() {
 
 				// 过滤出已批准但未在执行队列中的任务
 				const approvedTasks = allTasks.filter(
-					(task: Task) =>
-						task.status === "approved" && !taskQueue.isTaskQueued(task.id),
+					(task: Task) => task.status === "approved",
 				);
 
 				console.log("[AgentControl] Found approved tasks:", approvedTasks);

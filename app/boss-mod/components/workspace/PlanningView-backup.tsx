@@ -8,19 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Play, StopCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useWorkspace } from "../../contexts/workspace";
-import { PlanningService } from "../../services/planning";
-import { memoryService } from "../../services/memory";
-import type {
-	BaseTask,
-	TaskStatus,
-	PlanningResult,
-	TaskPriority,
-	TaskType,
-} from "../../types";
-import { generateId, validateStatusTransition } from "../../utils/common";
+
+import type { PlanningResult } from "../../services/planning/types";
 import { workspaceManager } from "../../services/workspace/manager";
 import { useServices } from "../../contexts/service-context";
-import { ThoughtNode } from "../../types";
+import type { ThoughtNode } from "../../types";
 import { getStatusStyle, getStatusLabel } from "../../utils/common";
 // 定义组件内部使用的类型
 

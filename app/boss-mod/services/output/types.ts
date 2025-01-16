@@ -1,6 +1,6 @@
 import { FileMetadata, StoredFile, FileType } from "../storage/types";
 import { ExecutionResult } from "../execution/types";
-import { PlanningResult } from "../../types";
+import { PlanningResult } from "../planning/types";
 
 export interface OutputTemplate {
 	id: string;

@@ -1,5 +1,5 @@
 import type { PlanningContext, PlanningTask, IPlanningService } from "./types";
-import type { PlanningResult } from "../../types";
+import type { PlanningResult } from "./types";
 import type { MemoryService } from "../memory/types";
 import type { TaskManager } from "../tasks/manager";
 import type { TaskQueue } from "../tasks/queue";
