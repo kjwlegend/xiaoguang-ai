@@ -140,8 +140,11 @@ export class ExecutionExecutor extends EventEmitter {
 
 		try {
 			// 1. 准备执行上下文
-			const executionContext = this.prepareExecutionContext(step, context);
-
+			const executionContext = await this.prepareExecutionContext(
+				step,
+				context,
+			);
+			console.log("executionContext", executionContext);
 			// 2. 获取LLM执行建议
 			const executionPlan = await this.getExecutionPlan(step, executionContext);
 
@@ -236,10 +239,10 @@ export class ExecutionExecutor extends EventEmitter {
 		};
 	}
 
-	private prepareExecutionContext(
+	private async prepareExecutionContext(
 		step: ExecutionStep,
 		context: ExecutionContext,
-	): any {
+	): Promise<any> {
 		// Get previous step results
 		const currentTaskExecution =
 			context.state.taskExecutions[context.tasks.current.id];
@@ -260,7 +263,7 @@ export class ExecutionExecutor extends EventEmitter {
 				description: task.description,
 			}));
 		// Get relevant memories for the current task and step
-		const relevantMemories = this.memoryManager.findRelevantMemories(
+		const relevantMemories = await this.memoryManager.findRelevantMemories(
 			context.tasks.current,
 			context,
 			5,
