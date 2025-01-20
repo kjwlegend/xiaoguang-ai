@@ -1,7 +1,14 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+	createContext,
+	useContext,
+	useEffect,
+	useState,
+	useCallback,
+} from "react";
 import { type WorkspaceState } from "../services/workspace/types";
 import { workspaceManager } from "../services/workspace/manager";
 import { StoredFile } from "../services/storage/types";
+import { useWorkspaceActions } from "../hooks/useWorkspaceActions";
 
 interface WorkspaceContextValue {
 	state: WorkspaceState;
@@ -19,6 +26,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 		goal: "",
 		status: "thinking",
 		taskSummary: "",
+		constraints: {},
 		projectId: "",
 		thoughts: [],
 		memories: [],
@@ -39,10 +47,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 		};
 
 		workspaceManager.on("state:updated", handleStateUpdate);
+		workspaceManager.on("workspace:cleared", () => {
+			setState({
+				goal: "",
+				status: "thinking",
+				taskSummary: "",
+				constraints: {},
+				projectId: "",
+				thoughts: [],
+				memories: [],
+				actions: [],
+				files: [],
+				metadata: {},
+				currentPlan: undefined,
+			});
+		});
+
 		return () => {
 			workspaceManager.off("state:updated", handleStateUpdate);
 		};
-	}, []);
+	}, [workspaceManager.getState]);
 
 	const value: WorkspaceContextValue = {
 		state,

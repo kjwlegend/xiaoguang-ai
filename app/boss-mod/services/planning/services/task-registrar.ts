@@ -6,6 +6,7 @@ import { EventEmitter } from "events";
 import { EVENTS } from "../constants";
 import { TaskQueue } from "../../tasks/queue";
 import { IdGenerator } from "../utils/id-generator";
+import { TaskStatus } from "../../tasks/types";
 
 export interface ITaskRegistrar {
 	registerTasks(plan: PlanningResult): void;
@@ -156,9 +157,17 @@ export class TaskRegistrar extends EventEmitter implements ITaskRegistrar {
 		}
 
 		// 更新任务状态
-		this.taskManager.updateTaskStatus(taskId, "ready", {
+		this.taskManager.updateTaskStatus(taskId, "approved", {
 			approvedAt: Date.now(),
 		});
+
+		const isReady = this.taskManager.isTaskReady(taskId);
+		if (isReady) {
+			this.taskManager.updateTaskStatus(taskId, "ready");
+			this.taskManager.emit("task:ready", task);
+		} else {
+			this.taskManager.updateTaskStatus(taskId, "pending");
+		}
 
 		// 发出任务审批事件
 		this.emit(EVENTS.TASK.APPROVED, { taskId });
@@ -171,11 +180,7 @@ export class TaskRegistrar extends EventEmitter implements ITaskRegistrar {
 		}
 
 		// 更新任务状态
-		this.taskManager.updateTaskStatus(taskId, "rejected", {
-			rejectedAt: Date.now(),
-
-			rejectionReason: reason,
-		});
+		this.taskManager.updateTaskStatus(taskId, "rejected");
 
 		// 发出任务拒绝事件
 		this.emit(EVENTS.TASK.REJECTED, { taskId, reason });

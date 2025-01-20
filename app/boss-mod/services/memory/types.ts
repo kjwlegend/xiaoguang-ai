@@ -1,6 +1,7 @@
-import type { BaseTask } from "../../types";
+import { BaseTask } from "../tasks/types";
 import { ReflectionResult, ExecutionStep } from "../execution/types";
 import { TaskType } from "../tasks/types";
+import { EventEmitter } from "events";
 
 // 记忆相关
 
@@ -77,7 +78,7 @@ export interface MemoryAnalytics {
 	averageImportance: number;
 }
 
-export interface MemoryService {
+export interface MemoryService extends EventEmitter {
 	// 基础操作
 	storeMemory(memory: Partial<TaskMemory>): Promise<void>;
 	retrieveMemory(id: string): Promise<TaskMemory | null>;
@@ -99,7 +100,6 @@ export interface MemoryService {
 
 export interface MemoryServiceEvents {
 	initialized: () => void;
-	memoryStored: (memory: TaskMemory) => void;
 	memoryUpdated: (memory: TaskMemory) => void;
 	memoryDeleted: (id: string) => void;
 	memoryAdded: (memory: TaskMemory) => void;

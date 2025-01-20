@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { TaskNode } from "@/app/boss-mod/types";
+import type { TaskNode } from "@/app/boss-mod/services/tasks/types";
 import type { ThinkingSession } from "./usePlanningState";
 
 interface UseThoughtManagementProps {

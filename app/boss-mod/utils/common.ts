@@ -33,7 +33,7 @@ export function getStatusLabel(status: TaskStatus) {
 		created: "等待批准",
 		approved: "已批准",
 		rejected: "已拒绝",
-		pending: "等待依赖",
+		pending: "队列中",
 		ready: "可执行",
 		executing: "执行中",
 		paused: "已暂停",

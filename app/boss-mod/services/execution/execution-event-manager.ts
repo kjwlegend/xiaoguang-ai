@@ -48,7 +48,7 @@ export class ExecutionEventManager extends EventEmitter {
 			...data,
 			metadata: {
 				timestamp: Date.now(),
-				contextId: context?.task.id,
+				contextId: context?.tasks.current.id,
 				taskId: this.extractTaskId(data),
 				stepId: this.extractStepId(data),
 				source,
@@ -64,7 +64,7 @@ export class ExecutionEventManager extends EventEmitter {
 		// 记录日志
 		console.log(`[ExecutionEventManager] Event published: ${event}`, {
 			source,
-			contextId: context?.task.id,
+			contextId: context?.tasks.current.id,
 			data: eventWithMetadata,
 		});
 	}

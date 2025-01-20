@@ -1,6 +1,7 @@
 // hooks/usePlanningState.ts
 import { useReducer, useCallback } from "react";
-import type { TaskNode } from "@/app/boss-mod/types";
+import type { TaskNode } from "@/app/boss-mod/services/tasks/types";
+import type { PlanningConstraints } from "../types";
 
 // 会话状态类型
 export interface ThinkingSession {
@@ -9,6 +10,7 @@ export interface ThinkingSession {
 	status: "thinking" | "paused" | "completed";
 	thoughts: TaskNode[];
 	taskSummary: string;
+	constraints: PlanningConstraints;
 }
 
 // 规划状态接口
@@ -17,6 +19,7 @@ export interface PlanningState {
 	currentPrompt: string;
 	lastGoal: string;
 	session: ThinkingSession | null;
+	constraints: PlanningConstraints;
 }
 
 // 规划动作类型
@@ -29,7 +32,8 @@ export type PlanningAction =
 	| { type: "UPDATE_THOUGHTS"; thoughts: TaskNode[] }
 	| { type: "CLEAR_SESSION" }
 	| { type: "SET_GOAL"; goal: string }
-	| { type: "SET_TASK_SUMMARY"; summary: string };
+	| { type: "SET_TASK_SUMMARY"; summary: string }
+	| { type: "SET_CONSTRAINTS"; constraints: Partial<PlanningConstraints> };
 
 // 初始状态
 const initialState: PlanningState = {
@@ -37,6 +41,13 @@ const initialState: PlanningState = {
 	currentPrompt: "",
 	lastGoal: "",
 	session: null,
+	constraints: {
+		background: "",
+		audience: "",
+		language: "zh",
+		style: "",
+		customRequirements: "",
+	},
 };
 
 // 状态reducer
@@ -56,6 +67,7 @@ function planningReducer(
 					status: "thinking",
 					thoughts: [],
 					taskSummary: "",
+					constraints: state.constraints,
 				},
 			};
 
@@ -143,6 +155,15 @@ function planningReducer(
 					: null,
 			};
 
+		case "SET_CONSTRAINTS":
+			return {
+				...state,
+				constraints: {
+					...state.constraints,
+					...action.constraints,
+				},
+			};
+
 		default:
 			return state;
 	}
@@ -188,6 +209,10 @@ export function usePlanningState() {
 
 		setTaskSummary: useCallback((summary: string) => {
 			dispatch({ type: "SET_TASK_SUMMARY", summary });
+		}, []),
+
+		setConstraints: useCallback((constraints: Partial<PlanningConstraints>) => {
+			dispatch({ type: "SET_CONSTRAINTS", constraints });
 		}, []),
 	};
 

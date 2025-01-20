@@ -7,7 +7,7 @@ import { SystemStatus } from "./SystemStatus";
 
 import { useState, useEffect } from "react";
 import { Play, Pause, RotateCcw } from "lucide-react";
-import type { BaseTask } from "@/app/boss-mod/types";
+import { BaseTask } from "../../services/tasks/types";
 import { PlanningResult } from "../../services/planning/types";
 import { TaskType, TaskStatus, Task } from "../../services/tasks/types";
 import { useWorkspace } from "../../contexts/workspace";
@@ -18,19 +18,8 @@ import type { MemoryService } from "@/app/boss-mod/services/memory/types";
 import { UserStats, useChatBalanceStore } from "./UserStats";
 import { ModelSelector } from "./ModelSelector";
 import { useServices } from "../../contexts/service-context";
-import { ThoughtNode } from "@/app/boss-mod/types";
 // 定义模型类型
 export type ModelType = "gpt-4o" | "deepseek-chat" | "doubao-pro-32k";
-
-interface TaskStats {
-	totalExecutions: number;
-	remainingExecutions: number;
-	completedTasks: number;
-	pendingTasks: number;
-}
-
-// 确保 memoryService 实现了 MemoryService 接口
-const typedMemoryService = memoryService as MemoryService;
 
 export function AgentControlPanel() {
 	const { toast } = useToast();
@@ -42,10 +31,6 @@ export function AgentControlPanel() {
 	const { services } = useServices();
 	const { taskQueue, taskManager, planningService } = services;
 
-	const taskQueueStatus = taskQueue.getStatus();
-
-	console.log("[AgentControl] Task queue status:", taskQueueStatus);
-
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [isPaused, setIsPaused] = useState(true);
 	const [planningModel, setPlanningModel] = useState<ModelType>("gpt-4o");
@@ -53,84 +38,29 @@ export function AgentControlPanel() {
 	const [actionModel, setActionModel] = useState<ModelType>("gpt-4o");
 
 	// 添加任务列表状态
-	const [thoughts, setThoughts] = useState<ThoughtNode[]>([]);
+	const [tasksList, setTasksList] = useState<Task[]>([]);
 
 	// 添加 PlanningService 实例
 
 	const hasBalance = useChatBalanceStore((state) => state.hasBalance);
 
-	// 监听 workspace 状态变化
+	// 监听任务变化
 	useEffect(() => {
-		if (workspaceState) {
-			console.log("Thoughts updated:", workspaceState.thoughts);
-			setThoughts(workspaceState.thoughts);
-		}
-	}, [workspaceState]);
-	// 监听任务状态变化
-	useEffect(() => {
-		// 处理新任务添加事件
-		const handleTaskAdded = (task: BaseTask) => {
-			// console.log("[AgentControl] Task added:", task);
+		const handleTasksUpdate = () => {
+			const currentTasks = taskManager.getAllTasks();
+			setTasksList(currentTasks);
+			console.log("Tasks updated:", currentTasks);
 		};
 
-		// 处理任务状态更新事件
-		const handleTaskUpdated = (task: BaseTask) => {
-			console.log("[AgentControl] Task status changed:", task);
-			// 如果任务被批准且系统未暂停,则执行该任务
-		};
+		// 订阅任务管理器的更新事件
+		taskManager.subscribe(handleTasksUpdate);
 
-		// // 注册事件监听器
-		// taskManager.on("taskAdded", handleTaskAdded);
-		// taskManager.on("taskUpdated", handleTaskUpdated);
+		// 初始加载
+		handleTasksUpdate();
 
-		// 清理函数,移除事件监听器
-		return () => {
-			taskManager.off("taskAdded", handleTaskAdded);
-			taskManager.off("taskUpdated", handleTaskUpdated);
-		};
-	}, [isPaused, toast, taskManager]);
-
-	// 监听计划状态变化
-	useEffect(() => {
-		// TODO : 这里有bug，需要修复
-		const handlePlanStateUpdated = async (plan: PlanningResult) => {
-			console.log("[AgentControl] Plan state updated:", plan);
-
-			// const updatedThoughts = plan.taskGroups.map((group) => ({
-			// 	id: group.id,
-			// 	type: "task_group" as TaskType,
-			// 	title: group.title,
-			// 	content: group.title,
-			// 	description: group.title,
-			// 	status: "pending" as TaskStatus,
-			// 	timestamp: new Date().toISOString(),
-			// 	priority: 1,
-			// 	dependencies: [],
-			// 	children: group.tasks.map((task) => ({
-			// 		id: task.id,
-			// 		type: "task" as TaskType,
-			// 		title: task.title,
-			// 		content: task.description,
-			// 		description: task.description,
-			// 		status: task.status,
-			// 		timestamp: new Date().toISOString(),
-			// 		dependencies: task.dependencies || [],
-			// 		metadata: {
-			// 			groupId: group.id,
-			// 			dependencies: task.dependencies,
-			// 		},
-			// 	})),
-			// })) as ThoughtNode[];
-
-			// await updateState({ thoughts: updatedThoughts });
-		};
-
-		planningService.on("planStateUpdated", handlePlanStateUpdated);
-
-		return () => {
-			planningService.off("planStateUpdated", handlePlanStateUpdated);
-		};
-	}, [planningService, updateState]);
+		// 清理订阅
+		return () => taskManager.unsubscribe(handleTasksUpdate);
+	}, [taskManager]);
 
 	// 处理任务点击事件
 	const handleTaskClick = (taskId: string) => {
@@ -142,9 +72,8 @@ export function AgentControlPanel() {
 		try {
 			console.log("[AgentControl] Starting system reset...");
 
-			// 1. 清理 workspace 状态
-			await clearWorkspace();
-
+			// 1. clear service
+			await services.cleanup();
 			// 2. 清理 IndexedDB 数据
 			await storage.clear();
 
@@ -156,10 +85,7 @@ export function AgentControlPanel() {
 			setActionModel("gpt-4o");
 
 			// 4. 重置任务列表和统计
-			setThoughts([]);
-
-			// 5. 重置任务管理器
-			taskManager.clear();
+			setTasksList([]);
 
 			console.log("[AgentControl] System reset completed");
 
@@ -296,7 +222,7 @@ export function AgentControlPanel() {
 
 			{/* Task Queue */}
 			<div className="flex-1 overflow-auto">
-				<TaskQueue thoughts={thoughts} onTaskClick={handleTaskClick} />
+				<TaskQueue tasksList={tasksList} onTaskClick={handleTaskClick} />
 			</div>
 		</div>
 	);

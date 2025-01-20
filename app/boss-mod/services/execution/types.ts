@@ -3,37 +3,56 @@ import { Tool } from "../tools/types";
 import { TaskMemory } from "../memory/types";
 import { ToolExecutionResult } from "./types/results";
 import { ExecutionStep } from "./types/execution";
+import { PlanningConstraints } from "../../components/workspace/planning/types";
 // 基础类型
 export interface ExecutionContext {
-	task: ExecutionTask;
+	// 基础信息
 	goal: string;
 	projectId: string;
 	taskSummary: string;
-	tools: Record<string, Tool>;
+	constraints: Partial<PlanningConstraints>;
+	isExecuting: boolean;
+
+	// 任务相关
+	tasks: {
+		current: ExecutionTask;
+		history: ExecutionTask[];
+	};
+
+	// 执行状态
 	state: {
 		status: TaskStatus;
 		startTime?: number;
-		step: number;
-		results: any[];
-		error?: Error;
+		taskExecutions: {
+			[taskId: string]: {
+				steps: {
+					current?: ExecutionStep;
+					completed: ExecutionStep[];
+					pending: ExecutionStep[];
+				};
+				results: {
+					[stepId: string]: {
+						type: string;
+						output: any;
+						timestamp: number;
+						toolUsed?: string;
+						fromCache?: boolean;
+						duration?: number;
+						status: "success" | "error";
+					};
+				};
+				error?: Error;
+			};
+		};
 	};
+
+	// 工具和记忆
+	tools: Record<string, Tool>;
 	memory: TaskMemory[];
-	taskAnalysisHistory?: TaskAnalysisHistory;
 }
 
 export interface ExecutionTask extends Task {
 	executionContext?: ExecutionMetadata;
-}
-
-// 分析相关类型
-export interface TaskAnalysisHistory {
-	goal: string;
-	steps: {
-		id: string;
-		type: string;
-		content: string;
-		tools?: string[];
-	}[];
 }
 
 export interface ExecutionAnalysis {

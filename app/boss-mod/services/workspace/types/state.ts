@@ -1,9 +1,10 @@
-import { TaskNode } from "@/app/boss-mod/types";
+import { TaskNode } from "../../tasks/types";
 import { TaskMemory } from "../../memory/types";
 import { ActionNode } from "../../execution/types";
 import { FileNode } from "@/app/boss-mod/components/output/FileTree";
 import type { FileMetadata } from "../../storage/types";
 import { PlanningResult } from "../../planning/types";
+import { PlanningConstraints } from "@/app/boss-mod/components/workspace/planning/types";
 
 export type WorkspaceStatus =
 	| "thinking"
@@ -18,6 +19,7 @@ export interface WorkspaceCoreState {
 	status: WorkspaceStatus;
 	projectId: string;
 	taskSummary: string;
+	constraints: Partial<PlanningConstraints>;
 	currentPlan?: PlanningResult;
 }
 

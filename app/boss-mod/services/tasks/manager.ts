@@ -22,10 +22,25 @@ export class TaskManager
 {
 	private tasks: Map<string, Task> = new Map();
 	private readonly STORAGE_KEY = "task-manager";
+	private subscribers: Set<(tasks: Task[]) => void> = new Set();
 
 	constructor() {
 		super();
 		this.loadState().catch(console.error);
+	}
+
+	subscribe(callback: (tasks: Task[]) => void): () => void {
+		this.subscribers.add(callback);
+		return () => this.subscribers.delete(callback);
+	}
+
+	unsubscribe(callback: (tasks: Task[]) => void): void {
+		this.subscribers.delete(callback);
+	}
+
+	private emitTasks(): void {
+		const tasks = this.getAllTasks();
+		this.subscribers.forEach((callback) => callback(tasks));
 	}
 
 	addTask(task: Task): void {
@@ -56,10 +71,7 @@ export class TaskManager
 		// 发出事件
 		this.emit("task:created", newTask);
 
-		// 检查任务是否可以直接进入就绪状态
-		if (this.checkDependencies(task.id)) {
-			this.updateTaskStatus(task.id, "ready");
-		}
+		this.emitTasks();
 	}
 
 	updateTask(taskId: string, updates: Partial<Task>): void {
@@ -71,6 +83,8 @@ export class TaskManager
 			...updates,
 			metadata: {
 				...task.metadata,
+				createdAt: task.metadata?.createdAt || Date.now(),
+				attempts: task.metadata?.attempts || 0,
 				updatedAt: Date.now(),
 				...(updates.metadata || {}),
 			},
@@ -79,11 +93,13 @@ export class TaskManager
 		this.tasks.set(taskId, updatedTask);
 		this.saveState().catch(console.error);
 		this.emit("task:updated", updatedTask);
+		this.emitTasks();
 	}
-
 	updateTaskStatus(taskId: string, status: TaskStatus, metadata?: any): void {
 		const task = this.tasks.get(taskId);
-		if (!task) throw new Error(`Task ${taskId} not found`);
+		if (!task) {
+			throw new Error(`Task ${taskId} not found`);
+		}
 
 		const updatedTask: Task = {
 			...task,
@@ -96,10 +112,13 @@ export class TaskManager
 		};
 
 		this.tasks.set(taskId, updatedTask);
-		this.saveState().catch(console.error);
-		this.emit("task:updated", updatedTask);
+		this.saveState().catch((error) => {
+			console.error(`[TaskManager] Failed to save state:`, error);
+		});
 
-		// 如果任务完成，检查依赖此任务的其他任务
+		this.emit("task:updated", updatedTask);
+		this.emitTasks();
+
 		if (status === "completed") {
 			this.checkDependentTasks(taskId);
 		}

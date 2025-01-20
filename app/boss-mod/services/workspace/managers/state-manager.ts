@@ -16,6 +16,7 @@ export class WorkspaceStateManager implements IWorkspaceStateManager {
 		initialState: WorkspaceState,
 	) {
 		this.state = initialState;
+		this.loadState();
 	}
 
 	async getState(): Promise<WorkspaceState> {
@@ -26,7 +27,9 @@ export class WorkspaceStateManager implements IWorkspaceStateManager {
 		if (!this.hasChanges(updates)) return;
 
 		const oldState = { ...this.state };
-		this.state = { ...this.state, ...updates };
+
+		// 深度合并状态
+		this.state = this.deepMerge(this.state, updates);
 
 		if (this.validateState(this.state)) {
 			this.isDirtyFlag = true;
@@ -38,12 +41,42 @@ export class WorkspaceStateManager implements IWorkspaceStateManager {
 		}
 	}
 
+	private deepMerge<T>(target: T, source: Partial<T>): T {
+		if (!source) return target;
+
+		const result = { ...target };
+
+		Object.keys(source).forEach((key) => {
+			const targetValue = (result as any)[key];
+			const sourceValue = (source as any)[key];
+
+			if (Array.isArray(sourceValue)) {
+				// 处理数组
+				(result as any)[key] = sourceValue.map((item, index) => {
+					if (targetValue?.[index] && typeof item === "object") {
+						return this.deepMerge(targetValue[index], item);
+					}
+					return item;
+				});
+			} else if (sourceValue && typeof sourceValue === "object") {
+				// 处理嵌套对象
+				(result as any)[key] = this.deepMerge(targetValue || {}, sourceValue);
+			} else {
+				// 处理基本类型
+				(result as any)[key] = sourceValue;
+			}
+		});
+
+		return result;
+	}
+
 	async resetState(): Promise<void> {
 		const initialState: WorkspaceState = {
 			goal: "",
 			status: "thinking",
 			projectId: "",
 			taskSummary: "",
+			constraints: {},
 			thoughts: [],
 			memories: [],
 			actions: [],
@@ -56,6 +89,8 @@ export class WorkspaceStateManager implements IWorkspaceStateManager {
 	}
 
 	validateState(state: Partial<WorkspaceState>): boolean {
+		console.log("[WorkspaceStateManager] Validating state:", state);
+
 		// 基本验证
 		if (
 			state.status &&
@@ -63,15 +98,41 @@ export class WorkspaceStateManager implements IWorkspaceStateManager {
 				state.status,
 			)
 		) {
+			console.warn("[WorkspaceStateManager] Invalid status:", state.status);
 			return false;
 		}
 
 		// 数组验证
-		if (state.thoughts && !Array.isArray(state.thoughts)) return false;
-		if (state.memories && !Array.isArray(state.memories)) return false;
-		if (state.actions && !Array.isArray(state.actions)) return false;
-		if (state.files && !Array.isArray(state.files)) return false;
+		if (state.thoughts && !Array.isArray(state.thoughts)) {
+			console.warn(
+				"[WorkspaceStateManager] thoughts is not an array:",
+				state.thoughts,
+			);
+			return false;
+		}
+		if (state.memories && !Array.isArray(state.memories)) {
+			console.warn(
+				"[WorkspaceStateManager] memories is not an array:",
+				state.memories,
+			);
+			return false;
+		}
+		if (state.actions && !Array.isArray(state.actions)) {
+			console.warn(
+				"[WorkspaceStateManager] actions is not an array:",
+				state.actions,
+			);
+			return false;
+		}
+		if (state.files && !Array.isArray(state.files)) {
+			console.warn(
+				"[WorkspaceStateManager] files is not an array:",
+				state.files,
+			);
+			return false;
+		}
 
+		console.log("[WorkspaceStateManager] State validation passed");
 		return true;
 	}
 

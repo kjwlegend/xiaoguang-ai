@@ -79,8 +79,7 @@ export class ExecutionOutputManager {
 
 ## Overview
 - Status: ${result.success ? "✅ Successful" : "❌ Failed"}
-- Duration: ${this.formatDuration(result.metrics.duration)}
-- Tools Used: ${result.metrics.toolsUsed.join(", ")}
+
 
 ## Key Results
 ${this.formatResults(result.output)}
@@ -200,7 +199,7 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 - ID: ${task.id}
 - Title: ${task.title}
 - Type: ${task.type}
-- Created: ${new Date(task.metadata.createdAt).toLocaleString()}`;
+- Created: ${new Date(task.metadata?.createdAt || 0).toLocaleString()}`;
 	}
 
 	private generateExecutionSection(result: ExecutionResult): string {
@@ -208,7 +207,6 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 ### Overview
 - Status: ${result.success ? "Successful" : "Failed"}
 - Steps Completed: ${result.steps.length}
-- Duration: ${this.formatDuration(result.metrics.duration)}
 
 ### Steps Summary
 ${result.steps

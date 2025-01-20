@@ -11,7 +11,7 @@ import {
 
 import { ANALYSIS_PROMPT, REFLECTION_PROMPT } from "./prompts";
 import { parseAnalysisResponse, parseReflectionResponse } from "./parser";
-import { BaseTask } from "../../types";
+import { BaseTask } from "../tasks/types";
 
 export class ExecutionAnalyzer {
 	constructor(
@@ -48,13 +48,13 @@ export class ExecutionAnalyzer {
 				task,
 				Object.values(availableTools),
 				relatedMemories || [],
-				context.taskAnalysisHistory,
+				context,
 			);
 
 			// 5. 获取LLM分析结果
 			const response = await this.llmService.chat(
 				[{ role: "user", content: enhancedPrompt }],
-				{ model: "gpt-4o" },
+				{ model: "gpt-4o-mini" },
 			);
 
 			// 6. 解析和验证计划

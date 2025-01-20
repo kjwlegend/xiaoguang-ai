@@ -10,6 +10,7 @@ import { AgentControlPanel } from "./components/agent-control/AgentControlPanel"
 import { OutputFilesPanel } from "./components/output/OutputFilesPanel";
 import { WorkspaceProvider } from "./contexts/workspace";
 import { ServicesProvider } from "./contexts/service-context";
+import { WorkspaceActionsHandler } from "./contexts/WorkspaceActionsHandler";
 
 interface BossModLayoutProps {
 	children: React.ReactNode;
@@ -19,6 +20,7 @@ export default function BossModLayout({ children }: BossModLayoutProps) {
 	return (
 		<ServicesProvider>
 			<WorkspaceProvider>
+				<WorkspaceActionsHandler />
 				<div className="h-screen">
 					<ResizablePanelGroup direction="horizontal" className="h-full">
 						{/* Left Panel - Agent Control */}

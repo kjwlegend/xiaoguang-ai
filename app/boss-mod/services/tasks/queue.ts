@@ -31,6 +31,7 @@ export class TaskQueue
 	private executionMetadata: Map<string, ExecutionMetadata> = new Map();
 	private readonly STORAGE_KEY = "task-queue";
 	private processingTimeout?: NodeJS.Timeout;
+	private _isSaving = false;
 
 	constructor(
 		private taskManager: TaskManager,
@@ -119,51 +120,70 @@ export class TaskQueue
 
 	private async processNextTask(): Promise<void> {
 		if (this.status === "paused" || this.status === "processing") {
+			console.log(
+				"[TaskQueue] Skipping processNextTask - queue is",
+				this.status,
+			);
 			return;
 		}
 
 		const taskId = this.executionQueue[0];
+
 		if (!taskId) {
+			console.log("[TaskQueue] No task to process, setting status to idle");
 			this.status = "idle";
+			await this.saveState();
 			return;
 		}
 
+		// 设置处理状态，防止重复执行
+		this.status = "processing";
+		this.currentTaskId = taskId;
+		await this.saveState();
+
 		try {
-			this.status = "processing";
-			this.currentTaskId = taskId;
+			if (!taskId) {
+				throw new Error("Invalid taskId: taskId is required");
+			}
 
-			// 获取任务
 			const task = this.taskManager.getTask(taskId);
-			if (!task) throw new Error(`Task ${taskId} not found`);
+			if (!task) {
+				throw new Error(`Task ${taskId} not found before execution`);
+			}
 
-			// 更新执行元数据
 			const metadata: ExecutionMetadata = {
 				startTime: Date.now(),
 				attempts: (this.executionMetadata.get(taskId)?.attempts || 0) + 1,
 				retryCount: this.executionMetadata.get(taskId)?.retryCount || 0,
 			};
-			this.executionMetadata.set(taskId, metadata);
 
-			// 发出开始执行事件
+			this.executionMetadata.set(taskId, metadata);
 			this.emit("execution:started", { taskId, metadata });
 
-			// 更新任务状态为执行中
-			this.taskManager.updateTaskStatus(taskId, "executing");
-
-			// 执行任务
+			await this.taskManager.updateTaskStatus(taskId, "executing", metadata);
 			await this.executionAgent.execute(task);
 
-			// 更新执行元数据
+			const taskAfterExecution = this.taskManager.getTask(taskId);
+			if (!taskAfterExecution) {
+				throw new Error(`Task ${taskId} disappeared during execution`);
+			}
+
+			// 更新元数据
 			metadata.endTime = Date.now();
 			this.executionMetadata.set(taskId, metadata);
 
-			// 发出完成事件
 			this.emit("execution:completed", { taskId, metadata });
 
-			// 更新任务状态为完成
-			this.taskManager.updateTaskStatus(taskId, "completed");
+			await this.taskManager.updateTaskStatus(taskId, "completed", metadata);
 		} catch (error) {
-			// 处理执行错误
+			console.error("[TaskQueue] Task processing failed:", {
+				taskId,
+				currentTaskId: this.currentTaskId,
+				queueStatus: this.status,
+				task: this.taskManager.getTask(taskId),
+				error: error instanceof Error ? error.message : String(error),
+			});
+
 			const metadata = this.executionMetadata.get(taskId);
 			if (metadata) {
 				metadata.lastError =
@@ -180,39 +200,79 @@ export class TaskQueue
 					retryCount: 0,
 				},
 			});
-
-			// 更新任务状态为失败
-			this.taskManager.updateTaskStatus(taskId, "failed", {
-				error: error instanceof Error ? error.message : String(error),
-			});
+			// 更新失败状态
+			if (this.taskManager.getTask(taskId)) {
+				await this.taskManager.updateTaskStatus(taskId, "failed", {
+					error: error instanceof Error ? error.message : String(error),
+				});
+			} else {
+				console.error(
+					"[TaskQueue] Cannot update status of missing task:",
+					taskId,
+				);
+			}
 		} finally {
-			// 从队列中移除当前任务
-			this.executionQueue.shift();
+			// 确保只移除当前正在处理的任务
+			if (this.executionQueue[0] === taskId) {
+				const removedTaskId = this.executionQueue.shift();
+				console.log("[TaskQueue] Removing task from queue:", {
+					expectedTaskId: taskId,
+					removedTaskId,
+					remainingQueue: [...this.executionQueue],
+				});
+			} else {
+				console.warn("[TaskQueue] Queue head mismatch:", {
+					expectedTaskId: taskId,
+					actualTaskId: this.executionQueue[0],
+				});
+			}
+
 			this.currentTaskId = null;
 			this.status = "idle";
-			this.saveState().catch(console.error);
+			await this.saveState();
 
-			// 延迟处理下一个任务
-			this.processingTimeout = setTimeout(() => {
-				this.processNextTask();
-			}, 100);
+			// 使用更安全的方式处理下一个任务
+			if (this.executionQueue.length > 0) {
+				console.log("[TaskQueue] Scheduling next task processing");
+				if (typeof window !== "undefined") {
+					requestAnimationFrame(() => {
+						if (this.status === "idle") {
+							this.processNextTask();
+						}
+					});
+				} else {
+					setImmediate(() => {
+						if (this.status === "idle") {
+							this.processNextTask();
+						}
+					});
+				}
+			}
 		}
 	}
 
 	private async saveState(): Promise<void> {
-		const state: QueueState = {
-			status: this.status,
-			executionQueue: this.executionQueue,
-			currentTaskId: this.currentTaskId,
-			executionMetadata: Array.from(this.executionMetadata.entries()).map(
-				([taskId, metadata]) => ({
-					taskId,
-					metadata,
-				}),
-			),
-		};
+		// 防止在保存状态时触发新的状态保存
+		if (this._isSaving) return;
+		this._isSaving = true;
 
-		await storage.setState(this.STORAGE_KEY, state);
+		try {
+			const state: QueueState = {
+				status: this.status,
+				executionQueue: this.executionQueue,
+				currentTaskId: this.currentTaskId,
+				executionMetadata: Array.from(this.executionMetadata.entries()).map(
+					([taskId, metadata]) => ({
+						taskId,
+						metadata,
+					}),
+				),
+			};
+
+			await storage.setState(this.STORAGE_KEY, state);
+		} finally {
+			this._isSaving = false;
+		}
 	}
 
 	private async loadState(): Promise<void> {

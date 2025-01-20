@@ -15,18 +15,28 @@ export type TaskStatus =
 export type TaskType = "task" | "task_group";
 export type TaskPriority = 1 | 2 | 3 | 4 | 5;
 
+type Dependencies = string[];
 // 任务元数据
-
-// 基础任务接口
-export interface Task {
+export interface BaseTask {
 	id: string;
 	title: string;
 	description: string;
 	type: TaskType;
 	status: TaskStatus;
-	dependencies: string[];
-	metadata: TaskMetadata;
+	dependencies: Dependencies;
+	metadata?: TaskMetadata;
+}
+
+// 基础任务接口
+export interface Task extends BaseTask {
+	children?: Task[];
 	groupId?: string;
+}
+// 统一的任务节点类型
+export interface TaskNode extends Task {
+	content: string;
+	timestamp: string;
+	children?: TaskNode[];
 }
 
 // 任务元数据
@@ -34,6 +44,7 @@ export interface TaskMetadata extends BaseMetaData {
 	attempts: number;
 	lastError?: string;
 	parentId?: string;
+	timestamp?: string;
 	executionTime?: number;
 }
 // 执行相关的元数据

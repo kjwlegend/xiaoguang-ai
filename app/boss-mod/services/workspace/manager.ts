@@ -12,6 +12,8 @@ import {
 	WorkspaceFileSystem,
 } from "./managers";
 
+import { ServiceManager, serviceManager } from "../service-manager";
+
 export class WorkspaceManager extends EventEmitter {
 	private eventManager: WorkspaceEventManager;
 	private stateManager: WorkspaceStateManager;
@@ -106,6 +108,7 @@ export class WorkspaceManager extends EventEmitter {
 			status: "thinking",
 			projectId: "",
 			taskSummary: "",
+			constraints: {},
 			thoughts: [],
 			memories: [],
 			actions: [],

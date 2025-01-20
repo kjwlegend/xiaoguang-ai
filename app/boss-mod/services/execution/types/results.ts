@@ -6,7 +6,7 @@ export interface ExecutionResult {
 	task: ExecutionTask;
 	output: any[];
 	steps: ExecutionStep[];
-	metrics: ExecutionMetrics;
+	metrics?: ExecutionMetrics;
 	error?: Error;
 }
 

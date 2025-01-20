@@ -1,19 +1,24 @@
 import { type Task } from "../tasks/types";
 import { type Tool } from "../tools/types";
 import { type TaskMemory } from "../memory/types";
-import { type TaskAnalysisHistory } from "./types";
+import { ExecutionContext } from "./types";
 export const ANALYSIS_PROMPT = (
 	task: Task,
 	tools: Tool[],
 	recentMemories: TaskMemory[],
-	taskAnalysisHistory?: TaskAnalysisHistory,
+	context: ExecutionContext,
 ) => `
 You are an AI agent tasked with analyzing and creating an execution plan.
 Analyze the following task and break it down into executable steps.
 
+Ultimate Goal:
+${context.goal}
 
 Task Description:
 ${task.description}
+
+Constraints:
+${JSON.stringify(context.constraints)}
 
 <availableTools>
 Available Tools:
@@ -36,19 +41,22 @@ output as "tools": []
 <previousTaskAnalysisHistory>
 Previous Task Analysis History:
 ${
-	taskAnalysisHistory
+	context.tasks.history.length > 0
 		? `
-Goal: ${taskAnalysisHistory.goal}
 Steps Already Taken (DO NOT REPEAT THESE STEPS):
-${taskAnalysisHistory.steps
-	.map(
-		(step, i) => `
-${i + 1}. ${step.content}
-   Type: ${step.type}
-   Tools Used: ${step.tools?.join(", ") || "none"}
-`,
-	)
-	.join("")}
+${context.tasks.history
+	.map((item: Task) => {
+		const taskExecution = context.state.taskExecutions[item.id];
+		const completedSteps = taskExecution?.steps.completed || [];
+
+		return `
+Task: ${item.title}
+Description: ${item.description}
+Completed Steps:
+${completedSteps.map((step) => `  - ${step.type}: ${step.content}`).join("\n")}
+`;
+	})
+	.join("\n")}
 `
 		: "No previous analysis history available"
 }
@@ -144,39 +152,63 @@ available action types:
 `;
 
 export const EXECUTION_PROMPT = (
-	action: string,
-	context: string,
+	stepContent: string,
+	context: any,
 	toolsDescription: string,
-) => `
-You are an AI agent executing a specific step in a task. Here's your context:
+) => `You are an AI assistant tasked with executing a specific step in a larger task. 
+Let's approach this systematically:
 
-${context}
+1. Current Task Context:
+   - Goal: ${context.currentTask.goal}
+   - Current Task: ${context.currentTask.title}
+   - Constraints: ${JSON.stringify(context.constraints)}
 
-Current Action: ${action}
+2. Previous completed tasks:
+   ${
+			context.previousTasks?.length > 0
+				? `Related Completed Tasks:
+        ${context.previousTasks
+					.map((task: Task) => `- ${task.title}: ${task.description}`)
+					.join("\n        ")}`
+				: "No previous related tasks."
+		}
+
+3. Step Information:
+   - Step ID: ${context.step.id}
+   - Step Content: ${stepContent}
+   ${
+			context.previousStepResults
+				? `\n4. Previous Step Results:
+        ${Object.entries(context.previousStepResults)
+					.map(
+						([stepId, result]: [string, any]) =>
+							`- Step ${stepId}: ${JSON.stringify(result.output)}`,
+					)
+					.join("\n        ")}`
+				: ""
+		}
+
+4. Related memories context:
+<relatedMemories>
+${
+	Array.isArray(context.memories)
+		? context.memories
+				.map((mem: TaskMemory) => `- Memory: ${mem.content}`)
+				.join("\n")
+		: context.memories
+}
+</relatedMemories>
 
 Available Tools:
 ${toolsDescription}
 
-Your task is to:
-1. Analyze the current step and context
-2. Determine if any tools are needed
-3. Execute the step using appropriate tools or provide a response
-4. Ensure the output aligns with the overall goal
+Instructions:
+1. Analyze the step content and context carefully
+2. If a tool is needed, select the most appropriate one
+3. Execute the step using either a tool or provide a direct response
+4. Ensure the output aligns with the step's goal
 
-If using tools:
-- Choose the most appropriate tool
-- Provide precise parameters
-- Consider previous results and memory
-
-If providing a response:
-- Be specific and actionable
-- Reference relevant memories
-- Align with the goal
-
-Respond with either:
-1. A tool call with appropriate parameters
-2. A detailed text response explaining the step completion
-`;
+Please proceed with the execution.`;
 
 export const REFLECTION_PROMPT = (task: Task, results: any[]) => `
 You are analyzing the execution results of a task. Please provide a structured analysis.

@@ -20,7 +20,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Brain, Search, Tag, Wrench, Clock, Link } from "lucide-react";
 import { useState, useEffect } from "react";
-import type { TaskMemory, MemoryType, MemoryQuery } from "@/app/boss-mod/types";
+import type {
+	TaskMemory,
+	MemoryType,
+	MemoryQuery,
+} from "@/app/boss-mod/services/memory/types";
 import { workspaceManager } from "../../services/workspace/manager";
 import { WorkspaceState } from "../../services/workspace/types";
 
@@ -281,7 +285,7 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 										{reflection.success ? "成功" : "失败"}
 									</Badge>
 									<span className="text-sm font-medium">
-										质量评分: {reflection.quality}/10
+										质量评分: {reflection.quality.score}/10
 									</span>
 								</div>
 								{reflection.needsReplanning && (
@@ -293,7 +297,7 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 								<div className="space-y-2">
 									<h5 className="text-sm font-medium text-green-600">优势</h5>
 									<ul className="space-y-1">
-										{reflection.strengths.map((strength, idx) => (
+										{reflection.quality.strengths.map((strength, idx) => (
 											<li key={idx} className="text-sm">
 												• {strength}
 											</li>
@@ -303,7 +307,7 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 								<div className="space-y-2">
 									<h5 className="text-sm font-medium text-red-600">不足</h5>
 									<ul className="space-y-1">
-										{reflection.weaknesses.map((weakness, idx) => (
+										{reflection.quality.weaknesses.map((weakness, idx) => (
 											<li key={idx} className="text-sm">
 												• {weakness}
 											</li>
@@ -367,7 +371,7 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 											</Badge>
 										</div>
 										<p className="text-sm text-muted-foreground">
-											应用场景: {learning.context}
+											应用场景: {learning.description}
 										</p>
 									</div>
 								</Card>
@@ -390,7 +394,6 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 								<p>任务ID: {memory.taskContext.taskId}</p>
 								<p>任务目标: {memory.taskContext.taskGoal}</p>
 								<p>任务类型: {memory.taskContext.taskType}</p>
-								<p>问题领域: {memory.taskContext.problemDomain}</p>
 							</div>
 						</div>
 					</Card>

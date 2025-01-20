@@ -22,14 +22,14 @@ export class ExecutionMemoryManager {
 			content: this.formatReflectionContent(reflection),
 			timestamp: new Date().toISOString(),
 			taskContext: {
-				taskId: context.task.id,
+				taskId: context.tasks.current.id,
 				taskGoal: context.goal,
-				taskType: context.task.type || "task",
+				taskType: context.tasks.current.type || "task",
 				toolsUsed: Object.keys(context.tools),
 			},
 			relationships: {
-				relatedTasks: [context.task.id],
-				dependencies: context.task.dependencies || [],
+				relatedTasks: [context.tasks.current.id],
+				dependencies: context.tasks.current.dependencies || [],
 				concepts: reflection.learnings.map((l) => l.concept),
 			},
 			metadata: {
@@ -65,14 +65,14 @@ export class ExecutionMemoryManager {
 			content: this.formatStepContent(step, result),
 			timestamp: new Date().toISOString(),
 			taskContext: {
-				taskId: context.task.id,
+				taskId: context.tasks.current.id,
 				taskGoal: context.goal,
-				taskType: context.task.type || "task",
+				taskType: context.tasks.current.type || "task",
 				toolsUsed: step.tools || [],
 			},
 			relationships: {
-				relatedTasks: [context.task.id],
-				dependencies: context.task.dependencies || [],
+				relatedTasks: [context.tasks.current.id],
+				dependencies: context.tasks.current.dependencies || [],
 				concepts: this.extractConcepts(step, result),
 			},
 			metadata: {
@@ -247,7 +247,7 @@ Success: ${result.success}
 		score -= Math.min(5, ageInDays);
 
 		// 基于任务相关性
-		if (memory.taskContext.taskId === context.task.id) {
+		if (memory.taskContext.taskId === context.tasks.current.id) {
 			score += 10;
 		}
 

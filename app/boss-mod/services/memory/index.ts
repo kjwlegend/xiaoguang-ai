@@ -8,7 +8,7 @@ import type {
 
 import type { MemoryService, MemoryServiceEvents } from "./types";
 import { workspaceManager } from "../workspace/manager";
-import { BaseTask } from "../../types";
+import { BaseTask } from "../tasks/types";
 import { ExecutionStep } from "../execution/types";
 import { VectorStoreService } from "../vector-store/types";
 import { EmbeddingService } from "../vector-store/types";
@@ -123,13 +123,11 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 
 	private setupEventListeners(): void {
 		// 只移除特定的内部监听器
-		this.removeListener("memoryStored", this.indexMemory);
 		this.removeListener("memoryAdded", this.indexMemory);
 		this.removeListener("memoryUpdated", this.reindexMemory);
 		this.removeListener("memoryDeleted", this.removeFromIndexes);
 
 		// 重新添加内部监听器
-		this.on("memoryStored", this.indexMemory.bind(this));
 		this.on("memoryAdded", this.indexMemory.bind(this));
 		this.on("memoryUpdated", this.reindexMemory.bind(this));
 		this.on("memoryDeleted", this.removeFromIndexes.bind(this));
@@ -154,7 +152,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		});
 
 		// 触发事件
-		this.emit("memoryStored", fullMemory);
+		this.emit("memoryAdded", fullMemory);
 	}
 	private createFullMemory(memory: Partial<TaskMemory>): TaskMemory {
 		const id = memory.id || `memory-${Date.now()}`;

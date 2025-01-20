@@ -29,14 +29,19 @@ import {
 } from "@/components/ui/select";
 import { useState, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
-import type { ActionNode, ActionStep, ActionType } from "@/app/boss-mod/types";
+import {
+	ActionNode,
+	ExecutionStep,
+	ExecutionType,
+} from "../../services/execution/types";
 import { useWorkspace } from "@/app/boss-mod/contexts/workspace";
 import { useServices } from "@/app/boss-mod/contexts/service-context";
 import { toast } from "@/hooks/use-toast";
 import { Markdown } from "@/app/components/markdown";
+import { useWorkspaceActions } from "../../hooks/useWorkspaceActions";
 export function ActionsView() {
 	const [searchTerm, setSearchTerm] = useState("");
-	const [filterType, setFilterType] = useState<ActionType | "all">("all");
+	const [filterType, setFilterType] = useState<ExecutionType | "all">("all");
 	const { state } = useWorkspace();
 	const actionNodes = state.actions;
 	const { services, isReady } = useServices();
@@ -60,20 +65,6 @@ export function ActionsView() {
 	// 重试步骤的处理函数
 	const handleRetry = async (stepId: string) => {
 		// todo: 目前方法只是占位
-		try {
-			const task = services.taskManager.getTask(stepId.split("-")[0]);
-			if (task) {
-				await services.executionAgent.retryStep(task, stepId);
-				toast({
-					description: "正在重试...",
-				});
-			}
-		} catch (error) {
-			toast({
-				variant: "destructive",
-				description: "重试失败，请稍后再试",
-			});
-		}
 	};
 
 	if (!isReady) {
@@ -100,7 +91,7 @@ export function ActionsView() {
 					<Select
 						value={filterType}
 						onValueChange={(value) =>
-							setFilterType(value as ActionType | "all")
+							setFilterType(value as ExecutionType | "all")
 						}
 					>
 						<SelectTrigger className="w-[180px]">
@@ -132,8 +123,8 @@ export function ActionsView() {
 	);
 }
 
-function getStepIcon(type: ActionType) {
-	const icons: Record<ActionType, React.ReactNode> = {
+function getStepIcon(type: ExecutionType) {
+	const icons: Record<ExecutionType, React.ReactNode> = {
 		execute: <Play className="h-4 w-4" />,
 		use_tool: <Wrench className="h-4 w-4" />,
 		save_memory: <Brain className="h-4 w-4" />,
@@ -143,8 +134,8 @@ function getStepIcon(type: ActionType) {
 	return icons[type];
 }
 
-function getStepLabel(type: ActionType) {
-	const labels: Record<ActionType, string> = {
+function getStepLabel(type: ExecutionType) {
+	const labels: Record<ExecutionType, string> = {
 		execute: "执行",
 		use_tool: "工具调用",
 		save_memory: "保存记忆",
@@ -188,7 +179,7 @@ function ActionTaskCard({
 							</p>
 						</div>
 					</div>
-					<ActionStatus status={action.status} />
+					<ExecutionStatus status={action.status} />
 				</div>
 
 				{/* Steps */}
@@ -208,7 +199,7 @@ function ActionStepCard({
 	step,
 	onRetry,
 }: {
-	step: ActionStep;
+	step: ExecutionStep;
 	onRetry: (stepId: string) => Promise<void>;
 }) {
 	const [showDetails, setShowDetails] = useState(false);
@@ -221,15 +212,21 @@ function ActionStepCard({
 		});
 	};
 
+	// 格式化结果输出
+	const formatOutput = (output: any) => {
+		if (typeof output === "string") return output;
+		return JSON.stringify(output, null, 2);
+	};
+
 	return (
 		<div className="space-y-2">
 			<div className="flex items-start justify-between">
 				<div className="flex items-center space-x-2">
-					<ActionIcon type={step.type} />
+					<ExecutionIcon type={step.type} />
 					<div>
 						<div className="flex items-center space-x-2">
 							<span className="text-sm">{step.content}</span>
-							<ActionStatus status={step.status} />
+							<ExecutionStatus status={step.status} />
 						</div>
 						<p>
 							<span className="text-xs text-muted-foreground">
@@ -268,6 +265,30 @@ function ActionStepCard({
 			</div>
 			{showDetails && (
 				<div className="space-y-2">
+					{/* Input Parameters (if exists) */}
+					{step.input && (
+						<div className="group relative rounded-md bg-gray-50 p-3">
+							<div className="flex items-start justify-between">
+								<span className="text-xs font-medium text-gray-500">
+									输入参数
+								</span>
+								<Button
+									variant="ghost"
+									size="sm"
+									className="opacity-0 transition-opacity group-hover:opacity-100"
+									onClick={() =>
+										handleCopy(JSON.stringify(step.input, null, 2))
+									}
+								>
+									<Copy className="h-3 w-3" />
+								</Button>
+							</div>
+							<div className="font-mono text-sm text-gray-700">
+								<pre>{JSON.stringify(step.input, null, 2)}</pre>
+							</div>
+						</div>
+					)}
+
 					{/* Reflection Response */}
 					{step.reflectionResponse && (
 						<div className="space-y-2 rounded-md bg-blue-50 p-3">
@@ -299,57 +320,34 @@ function ActionStepCard({
 					)}
 
 					{/* Tool Response */}
-					{step.toolResponse && (
+					{step.result && step.result.type === "tool" && (
 						<div className="group relative rounded-md bg-purple-50 p-3">
 							<div className="flex items-start justify-between">
-								<span className="text-xs font-medium text-purple-500">
-									工具调用: {step.toolResponse.toolName}
-								</span>
+								<div className="space-y-1">
+									<span className="text-xs font-medium text-purple-500">
+										工具调用: {step.result.toolUsed}
+									</span>
+									{step.result.fromCache && (
+										<span className="ml-2 text-xs text-purple-400">(缓存)</span>
+									)}
+								</div>
 								<Button
 									variant="ghost"
 									size="sm"
 									className="opacity-0 transition-opacity group-hover:opacity-100"
-									onClick={() =>
-										step.toolResponse?.toolResponse &&
-										handleCopy(step.toolResponse.toolResponse)
-									}
+									onClick={() => handleCopy(formatOutput(step.result?.output))}
 								>
 									<Copy className="h-3 w-3" />
 								</Button>
 							</div>
 							<div className="font-mono text-sm text-purple-700">
-								<pre>{step.toolResponse.toolResponse}</pre>
+								<pre>{formatOutput(step.result.output)}</pre>
 							</div>
 						</div>
 					)}
 
-					{/* Function Call */}
-					{step.functionCall && (
-						<div className="group relative rounded-md bg-purple-50 p-3">
-							<div className="flex items-start justify-between">
-								<span className="text-xs font-medium text-purple-500">
-									函数调用: {step.functionCall.name}
-								</span>
-								<Button
-									variant="ghost"
-									size="sm"
-									className="opacity-0 transition-opacity group-hover:opacity-100"
-									onClick={() =>
-										step.functionCall &&
-										handleCopy(JSON.stringify(step.functionCall, null, 2))
-									}
-								>
-									<Copy className="h-3 w-3" />
-								</Button>
-							</div>
-							<div className="font-mono text-sm text-purple-700">
-								<pre>{JSON.stringify(step.functionCall, null, 2)}</pre>
-							</div>
-						</div>
-					)}
-
-					{/* Metadata Result */}
-					{step.llmResponse && (
+					{/* Text Result */}
+					{step.result && step.result.type === "text" && (
 						<div className="group relative rounded-md bg-green-50 p-3">
 							<div className="flex items-start justify-between">
 								<span className="text-xs font-medium text-green-500">
@@ -359,16 +357,34 @@ function ActionStepCard({
 									variant="ghost"
 									size="sm"
 									className="opacity-0 transition-opacity group-hover:opacity-100"
-									onClick={() =>
-										step.llmResponse && handleCopy(step.llmResponse)
-									}
+									onClick={() => handleCopy(step.result?.output)}
 								>
 									<Copy className="h-3 w-3" />
 								</Button>
 							</div>
 							<div className="prose prose-sm max-w-none text-green-700">
-								<Markdown content={step.llmResponse} />
+								<Markdown content={step.result.output} />
 							</div>
+						</div>
+					)}
+
+					{/* Error Result */}
+					{step.result && step.result.type === "error" && (
+						<div className="group relative rounded-md bg-red-50 p-3">
+							<div className="flex items-start justify-between">
+								<span className="text-xs font-medium text-red-500">
+									执行错误
+								</span>
+								<Button
+									variant="ghost"
+									size="sm"
+									className="opacity-0 transition-opacity group-hover:opacity-100"
+									onClick={() => handleCopy(step.result?.error || "")}
+								>
+									<Copy className="h-3 w-3" />
+								</Button>
+							</div>
+							<div className="text-sm text-red-700">{step.result.error}</div>
 						</div>
 					)}
 				</div>
@@ -377,8 +393,8 @@ function ActionStepCard({
 	);
 }
 
-function ActionIcon({ type }: { type: ActionStep["type"] }) {
-	const icons: Record<ActionType, JSX.Element> = {
+function ExecutionIcon({ type }: { type: ExecutionType }) {
+	const icons: Record<ExecutionType, JSX.Element> = {
 		execute: <Play className="h-4 w-4 text-blue-500" />,
 		use_tool: <Wrench className="h-4 w-4 text-purple-500" />,
 		save_memory: <Brain className="h-4 w-4 text-green-500" />,
@@ -388,17 +404,17 @@ function ActionIcon({ type }: { type: ActionStep["type"] }) {
 	return icons[type];
 }
 
-function ActionStatus({ status }: { status: ActionNode["status"] }) {
+function ExecutionStatus({ status }: { status: ExecutionStep["status"] }) {
 	const styles = {
 		pending: "bg-gray-100 text-gray-800",
-		running: "bg-blue-100 text-blue-800",
+		executing: "bg-blue-100 text-blue-800",
 		completed: "bg-green-100 text-green-800",
 		failed: "bg-red-100 text-red-800",
 	};
 
 	const labels = {
 		pending: "等待中",
-		running: "执行中",
+		executing: "执行中",
 		completed: "已完成",
 		failed: "失败",
 	};

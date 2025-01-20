@@ -1,5 +1,18 @@
-import { TaskStatus } from "../../tasks/types";
-import { Tool } from "../../tools/types";
+import { Task, TaskStatus } from "../../tasks/types";
+
+export interface ActionNode {
+	id: string;
+	taskId: string;
+	taskContent: string;
+	status: TaskStatus;
+	timestamp: string;
+	steps: ExecutionStep[];
+	metadata?: {
+		duration?: number;
+		result?: any;
+		error?: string;
+	};
+}
 
 // Action 相关类型
 export type ExecutionType =
@@ -16,50 +29,33 @@ export interface ExecutionStep {
 	content: string;
 	timestamp: string;
 	status: TaskStatus;
-	llmResponse?: string;
 	input?: Record<string, any>;
 	tools?: string[];
-	toolResponse?: {
-		toolName?: string;
-		toolResponse?: string;
-	};
-	functionCall?: {
-		name: string;
-		arguments: Record<string, any>;
-		result: any;
+	expectedOutcome?: string;
+	result?: {
+		success: boolean;
+		output: any;
+		error?: string;
+		type: "tool" | "text" | "error";
+		toolUsed?: string;
+		fromCache?: boolean;
+		stepId: string;
 	};
 	reflectionResponse?: {
 		thought?: string;
 		reasoning?: string;
 		plan?: string;
 	};
-	expectedOutcome?: string;
 	metadata?: {
 		memoryId?: string;
 		startTime?: number;
 		endTime?: number;
 		duration?: number;
 		attempts?: number;
-		fromCache?: boolean;
 		validation?: {
 			isValid: boolean;
 			reason: string;
 		};
-		error?: string;
-	};
-	_toolsMap?: Record<string, Tool>;
-}
-
-export interface ActionNode {
-	id: string;
-	taskId: string;
-	taskContent: string;
-	status: TaskStatus;
-	timestamp: string;
-	steps: ExecutionStep[];
-	metadata?: {
-		duration?: number;
-		result?: any;
 		error?: string;
 	};
 }

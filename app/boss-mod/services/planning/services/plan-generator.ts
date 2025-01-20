@@ -143,33 +143,36 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
       Goal: ${context.goal}
       ${context.constraints ? `Constraints: ${JSON.stringify(context.constraints, null, 2)}` : ""}
       
-      Generate a detailed plan to achieve this goal. The plan should:
-      1. Break down the goal into logical task groups
-      2. Define specific tasks within each group
-      3. Establish dependencies between tasks
+      Generate a high-level strategic plan to achieve this goal. The plan should:
+      1. Break down the goal into major logical phases or domains
+      2. Define core tasks that represent significant milestones
+      3. Keep dependencies flexible and minimal
       4. Consider the given constraints
 
-      Important rules:
-      1. For simple tasks (estimated < 1 day), use a single task group
-      2. Only split into multiple groups when tasks have clearly different technical domains or execution phases
-      3. Prioritize simple task structure
+      Important Planning Guidelines:
+      1. Focus on major milestones rather than detailed steps
+      2. Group related work into cohesive units
+      3. Maintain loose coupling between tasks
+      4. Each task should represent a meaningful unit of work (2-3 days)
+      5. Avoid over-specifying dependencies - only include critical path dependencies
       
-      Task ID rules:
-      1. Task IDs must be unique strings
-      2. Task IDs must start from 01 and increment sequentially
+      Task Organization Rules:
+      1. Prefer 3-7 tasks per group
+      2. Group tasks by domain or phase, not by timeline
+      3. Tasks within a group can be executed with some flexibility
+      4. Dependencies should only be specified for truly blocking relationships
 
-      Task Status rules:
-      1. Task Status must be created
+      Formatting Rules:
+      1. Task IDs: Start from 01, increment sequentially
+      2. Group IDs: Start from 01, increment sequentially
+      3. Task Summary: Concise, under 10 words, suitable as filename (no spaces)
+      4. Task Status: Always set as "created"
       
-      Group ID rules:
-      1. Group IDs must be unique strings
-      2. Group IDs must start from 01 and increment sequentially
-      
-      Task Summary rules:
-      1. Keep summaries concise, under 10 words
-      2. Avoid special symbols
-      3. Use as filename, avoid spaces and keep minimal
-
+      Task Description Guidelines:
+      1. Focus on "what" needs to be done, not "how"
+      2. Include success criteria
+      3. Keep descriptions high-level but clear
+      4. Avoid implementation details
 
       Respond in the following JSON format:
       {
@@ -188,25 +191,13 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
                 "metadata": {}
               }
             ]
-          },
-            {
-            "id": "string",
-            "title": "string",
-            "tasks": [
-              {
-                "id": "string",
-                "title": "string",
-                "description": "string",
-                "type": "task",
-                "dependencies": ["string"],
-                "status": "created",
-                "metadata": {}
-              }
-            ]
           }
-        ]
-		  "taskSummary": "string",
+        ],
+        "taskSummary": "string"
       }
+
+      Remember: The goal is to create a robust, flexible plan that can adapt to changes and challenges during execution.
+      Each task will be further broken down during execution phase.
     `;
 	}
 

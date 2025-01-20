@@ -1,23 +1,13 @@
 import { EventEmitter } from "events";
-import { ExecutionContext, ExecutionTask } from "./types";
-
+import { ExecutionContext, ExecutionStep, ExecutionTask } from "./types";
 import { TaskStatus } from "../tasks/types";
 import { Tool } from "../tools/types";
 import { TaskMemory } from "../memory/types";
-
 import { workspaceManager } from "../workspace/manager";
-
-interface ContextState {
-	status: TaskStatus;
-	startTime?: number;
-	step: number;
-	results: any[];
-	error?: Error;
-}
 
 interface ContextSnapshot {
 	timestamp: number;
-	state: ContextState;
+	state: ExecutionContext["state"];
 	memory: TaskMemory[];
 }
 
@@ -30,39 +20,37 @@ export class ExecutionContextManager extends EventEmitter {
 		super();
 	}
 
-	/**
-	 * 初始化执行上下文
-	 */
-	async initialize(task: ExecutionTask): Promise<ExecutionContext> {
+	async initialize(): Promise<ExecutionContext> {
 		const workspace = await workspaceManager.getState();
 
 		this.context = {
-			task,
 			goal: workspace.goal,
 			projectId: workspace.projectId,
 			taskSummary: workspace.taskSummary,
-			tools: {},
+			constraints: workspace.constraints,
+
+			isExecuting: false,
+
+			tasks: {
+				current: {} as ExecutionTask,
+				history: [],
+			},
+
 			state: {
 				status: "pending",
-				step: 0,
-				results: [],
 				startTime: Date.now(),
+				taskExecutions: {},
 			},
+
+			tools: {},
 			memory: [],
-			taskAnalysisHistory: {
-				goal: workspace.goal,
-				steps: [],
-			},
 		};
 
 		this.emit("context:initialized", this.context);
 		return this.context;
 	}
 
-	/**
-	 * 更新上下文状态
-	 */
-	updateState(updates: Partial<ContextState>): void {
+	updateContext(updates: Partial<ExecutionContext["state"]>): void {
 		if (!this.context) {
 			throw new Error("Context not initialized");
 		}
@@ -76,9 +64,6 @@ export class ExecutionContextManager extends EventEmitter {
 		});
 	}
 
-	/**
-	 * 添加工具到上下文
-	 */
 	addTools(tools: Record<string, Tool>): void {
 		if (!this.context) {
 			throw new Error("Context not initialized");
@@ -88,9 +73,6 @@ export class ExecutionContextManager extends EventEmitter {
 		this.emit("context:toolsUpdated", this.context.tools);
 	}
 
-	/**
-	 * 添加内存到上下文
-	 */
 	addMemory(memory: TaskMemory): void {
 		if (!this.context) {
 			throw new Error("Context not initialized");
@@ -100,9 +82,6 @@ export class ExecutionContextManager extends EventEmitter {
 		this.emit("context:memoryAdded", memory);
 	}
 
-	/**
-	 * 创建上下文快照
-	 */
 	createSnapshot(id: string = Date.now().toString()): string {
 		if (!this.context) {
 			throw new Error("Context not initialized");
@@ -121,9 +100,6 @@ export class ExecutionContextManager extends EventEmitter {
 		return id;
 	}
 
-	/**
-	 * 恢复上下文快照
-	 */
 	restoreSnapshot(id: string): void {
 		const snapshot = this.snapshots.get(id);
 		if (!snapshot || !this.context) {
@@ -141,30 +117,18 @@ export class ExecutionContextManager extends EventEmitter {
 		});
 	}
 
-	/**
-	 * 获取当前上下文
-	 */
 	getContext(): ExecutionContext | null {
 		return this.context;
 	}
 
-	/**
-	 * 获取上下文状态
-	 */
-	getState(): ContextState | null {
+	getState(): ExecutionContext["state"] | null {
 		return this.context?.state || null;
 	}
 
-	/**
-	 * 获取上下文内存
-	 */
 	getMemory(): TaskMemory[] {
 		return this.context?.memory || [];
 	}
 
-	/**
-	 * 重置上下文
-	 */
 	reset(): void {
 		const previousContext = this.context;
 		this.context = null;
@@ -172,20 +136,17 @@ export class ExecutionContextManager extends EventEmitter {
 		this.emit("context:reset", { previous: previousContext });
 	}
 
-	/**
-	 * 验证上下文状态
-	 */
 	validate(): boolean {
 		if (!this.context) {
 			return false;
 		}
 
 		const validations = [
-			!!this.context.task,
 			!!this.context.goal,
 			!!this.context.projectId,
 			!!this.context.state,
 			Array.isArray(this.context.memory),
+			!!this.context.tasks,
 		];
 
 		return validations.every(Boolean);
@@ -209,7 +170,10 @@ export class ExecutionContextManager extends EventEmitter {
 	): this;
 	on(
 		event: "context:stateChanged",
-		listener: (data: { previous: ContextState; current: ContextState }) => void,
+		listener: (data: {
+			previous: ExecutionContext["state"];
+			current: ExecutionContext["state"];
+		}) => void,
 	): this;
 	on(
 		event: "context:toolsUpdated",
@@ -227,8 +191,8 @@ export class ExecutionContextManager extends EventEmitter {
 		event: "context:snapshotRestored",
 		listener: (data: {
 			id: string;
-			previous: ContextState;
-			current: ContextState;
+			previous: ExecutionContext["state"];
+			current: ExecutionContext["state"];
 		}) => void,
 	): this;
 	on(

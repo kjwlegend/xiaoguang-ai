@@ -35,7 +35,7 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
 
 		return () => {
 			isMounted = false;
-			serviceManager.cleanup();
+			// serviceManager.cleanup();
 		};
 	}, []);
 

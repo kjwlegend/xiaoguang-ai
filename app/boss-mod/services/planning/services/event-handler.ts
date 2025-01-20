@@ -84,7 +84,7 @@ export class EventHandler extends EventEmitter implements IEventHandler {
 
 		// 如果任务失败次数超过限制，可能需要暂停执行
 		const task = this.taskManager.getTask(taskId);
-		if (task && task.metadata.attempts >= 3) {
+		if (task && task.metadata?.attempts && task.metadata.attempts >= 3) {
 			this.taskQueue.pause();
 			this.stateManager.updateState({ status: PLANNING_STATUS.FAILED });
 		}

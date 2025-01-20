@@ -2,8 +2,9 @@ import { useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useWorkspace } from "@/app/boss-mod/contexts/workspace";
 import { useServices } from "@/app/boss-mod/contexts/service-context";
-import type { TaskNode } from "@/app/boss-mod/types";
+import type { TaskNode } from "@/app/boss-mod/services/tasks/types";
 import type { PlanningState } from "./usePlanningState";
+import type { PlanningConstraints } from "../types";
 
 interface UsePlanningSessionProps {
 	state: PlanningState;
@@ -17,6 +18,7 @@ interface UsePlanningSessionProps {
 		clearSession: () => void;
 		setGoal: (goal: string) => void;
 		setTaskSummary: (summary: string) => void;
+		setConstraints: (constraints: Partial<PlanningConstraints>) => void;
 	};
 }
 
@@ -49,6 +51,7 @@ export function usePlanningSession({
 					status: "thinking" as const,
 					thoughts: [],
 					taskSummary: "",
+					constraints: state.constraints,
 				};
 				actions.updateSession(newSession);
 
@@ -61,10 +64,11 @@ export function usePlanningSession({
 					goal,
 					model: "gpt-4o",
 					constraints: {
-						background: "",
-						audience: "",
-						language: "",
-						style: "",
+						background: state.constraints.background,
+						audience: state.constraints.audience,
+						language: state.constraints.language,
+						style: state.constraints.style,
+						customRequirements: state.constraints.customRequirements,
 					},
 				});
 
@@ -72,6 +76,7 @@ export function usePlanningSession({
 				await updateState({
 					goal,
 					taskSummary: plan.taskSummary,
+					constraints: state.constraints,
 					currentPlan: plan,
 				});
 			} catch (error) {
@@ -84,7 +89,15 @@ export function usePlanningSession({
 				actions.stopThinking();
 			}
 		},
-		[isReady, actions, planningService, workspaceState, updateState, toast],
+		[
+			isReady,
+			actions,
+			planningService,
+			workspaceState,
+			updateState,
+			toast,
+			state.constraints,
+		],
 	);
 
 	const pauseSession = useCallback(() => {

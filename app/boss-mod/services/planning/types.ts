@@ -1,12 +1,12 @@
-import type { BaseTask } from "../../types";
-import type { TaskStatus } from "../tasks/types";
+import type { BaseTask, TaskMetadata, TaskStatus } from "../tasks/types";
 import type { ModelType } from "../../components/agent-control/AgentControlPanel";
 import type { MetaData } from "../../types";
 
 // Planning 相关类型
+
 export interface PlanningTask extends BaseTask {
 	groupId: string;
-	subTasks?: PlanningTask[];
+	children?: PlanningTask[];
 }
 
 // Planning 上下文
@@ -19,6 +19,7 @@ export interface PlanningContext {
 		audience?: string;
 		language?: string;
 		style?: string;
+		customRequirements?: string;
 	};
 }
 
@@ -33,12 +34,6 @@ export interface PlanningResult {
 	taskGroups: TaskGroup[];
 	taskSummary: string;
 	metadata: MetaData;
-}
-
-export interface PlanningTask extends BaseTask {
-	groupId: string;
-	timestamp: string;
-	children?: PlanningTask[];
 }
 
 // Planning 事件映射

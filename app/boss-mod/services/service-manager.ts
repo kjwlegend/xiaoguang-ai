@@ -1,6 +1,6 @@
 import { EventEmitter } from "events";
 // 服务类型导入
-import type { MemoryService } from "./memory/types";
+import type { MemoryService, TaskMemory } from "./memory/types";
 import type { OutputService } from "./output/types";
 import type { WorkspaceManager } from "./workspace/manager";
 
@@ -22,6 +22,7 @@ import { PlanningService } from "./planning/planning-service";
 import type { Task, TaskEventMap } from "./tasks/types";
 import type { ExecutionMetadata } from "./tasks/types";
 import { ClientLLMService } from "@/app/services/llm/client-service";
+import { EVENTS } from "./planning/constants";
 
 export class ServiceManager extends EventEmitter {
 	// 核心服务实例
@@ -29,10 +30,10 @@ export class ServiceManager extends EventEmitter {
 	private _taskQueue: TaskQueue | null = null;
 	private _executionAgent: ExecutionAgent | null = null;
 	private _planningService: PlanningService | null = null;
+	private _workspaceManager: WorkspaceManager | null = null;
 
 	// 只读服务实例
 	private readonly memoryService: MemoryService = memoryService;
-	private readonly workspaceManager: WorkspaceManager = workspaceManager;
 	private readonly outputService: OutputService = outputService;
 	private readonly llmService: LLMService = new ClientLLMService();
 
@@ -57,6 +58,12 @@ export class ServiceManager extends EventEmitter {
 		if (!this._planningService)
 			throw new Error("PlanningService not initialized");
 		return this._planningService;
+	}
+
+	get workspaceManager(): WorkspaceManager {
+		if (!this._workspaceManager)
+			throw new Error("WorkspaceManager not initialized");
+		return this._workspaceManager;
 	}
 
 	// 初始化所有服务
@@ -87,6 +94,9 @@ export class ServiceManager extends EventEmitter {
 				this.llmService,
 			);
 
+			// 5. 初始化 WorkspaceManager
+			this._workspaceManager = workspaceManager;
+
 			// 设置服务间的事件监听
 			this.setupEventListeners();
 
@@ -108,13 +118,14 @@ export class ServiceManager extends EventEmitter {
 			this._taskManager?.clear(),
 			this._executionAgent?.initialize?.(),
 			this._planningService?.clear(),
+			this._workspaceManager?.clear(),
 		]);
 
-		// 重置服务实例
-		this._taskQueue = null;
-		this._taskManager = null;
-		this._executionAgent = null;
-		this._planningService = null;
+		// // 重置服务实例
+		// this._taskQueue = null;
+		// this._taskManager = null;
+		// this._executionAgent = null;
+		// this._planningService = null;
 
 		console.log("[ServiceManager] Cleanup completed");
 	}
@@ -122,9 +133,17 @@ export class ServiceManager extends EventEmitter {
 	private setupEventListeners(): void {
 		if (!this._taskManager || !this._taskQueue || !this._executionAgent) return;
 
+		// 监听计划完成事件，初始化执行上下文
+		this._planningService?.on(EVENTS.PLAN.COMPLETED, async (plan) => {
+			this._executionAgent?.initialize();
+			this._workspaceManager?.clear();
+		});
+
 		// TaskManager -> TaskQueue 事件转发
-		this._taskManager.on("task:ready", (task: Task) => {
-			this._taskQueue?.enqueue(task.id);
+		this._taskManager.on("task:updated", (task: Task) => {
+			if (task.status === "ready") {
+				this._taskQueue?.enqueue(task.id);
+			}
 		});
 
 		// TaskQueue -> ExecutionAgent 事件转发
@@ -172,6 +191,15 @@ export class ServiceManager extends EventEmitter {
 				});
 			},
 		);
+
+		this.memoryService.on("memoryAdded", async (memory: TaskMemory) => {
+			const currentState = await this._workspaceManager?.getState();
+			if (currentState) {
+				await this._workspaceManager?.updateState({
+					memories: [...currentState.memories, memory],
+				});
+			}
+		});
 	}
 }
 

@@ -11,6 +11,9 @@ import {
 } from "./types";
 import { EXECUTION_PROMPT } from "./prompts";
 import { ToolResultCache } from "./cache";
+import { TaskStatus } from "../tasks/types";
+import { ExecutionMemoryManager } from "./execution-memory-manager";
+import { MemoryService } from "../memory/types";
 
 export class ExecutionExecutor extends EventEmitter {
 	private toolCache: ToolResultCache;
@@ -29,6 +32,7 @@ export class ExecutionExecutor extends EventEmitter {
 	constructor(
 		private llmService: LLMService,
 		private toolExecutor: ToolExecutor,
+		private memoryManager: ExecutionMemoryManager,
 	) {
 		super();
 		this.toolCache = new ToolResultCache();
@@ -44,18 +48,66 @@ export class ExecutionExecutor extends EventEmitter {
 		context: ExecutionContext,
 	): Promise<any[]> {
 		const results = [];
+		const executedSteps = new Map<string, ExecutionStep>();
 
 		for (const step of steps) {
 			try {
-				// 发出步骤开始事件
-				this.emit("step:started", { task: context.task, step });
+				// 更新步骤状态
+				const updatedStep = {
+					...step,
+					status: "executing" as TaskStatus,
+					timestamp: new Date().toISOString(),
+				};
+				executedSteps.set(step.id, updatedStep);
+
+				// 发出步骤开始事件，包含所有已执行步骤的状态
+				this.emit("step:started", {
+					task: context.tasks.current,
+					step: updatedStep,
+					executedSteps: Array.from(executedSteps.values()),
+				});
 
 				// 执行步骤
-				const result = await this.executeStep(step, context);
+				const result = await this.executeStep(updatedStep, context);
 				results.push(result);
 
-				// 发出步骤完成事件
-				this.emit("step:completed", { task: context.task, step, result });
+				// 将结果添加到 context
+				context.state.taskExecutions[context.tasks.current.id].results[
+					step.id
+				] = result;
+
+				// 任务执行成功将 该任务从 context.state.taskExecutions 从pending 转移到 completed
+				if (result.success) {
+					context.state.taskExecutions[context.tasks.current.id].steps.pending =
+						context.state.taskExecutions[
+							context.tasks.current.id
+						].steps.pending.filter((step) => step.id !== step.id);
+					context.state.taskExecutions[
+						context.tasks.current.id
+					].steps.completed.push(step);
+
+					// 储存执行记忆
+					await this.memoryManager.storeStepMemory(step, result, context);
+				}
+
+				console.log("context state", context.state.taskExecutions);
+
+				// 更新完成状态
+				const completedStep = {
+					...updatedStep,
+					status: "completed" as TaskStatus,
+					result,
+					timestamp: new Date().toISOString(),
+				};
+				executedSteps.set(step.id, completedStep);
+
+				// 发出步骤完成事件，包含所有已执行步骤的状态
+				this.emit("step:completed", {
+					task: context.tasks.current,
+					step: completedStep,
+					result,
+					executedSteps: Array.from(executedSteps.values()),
+				});
 
 				// 检查执行状态
 				if (context.state.status === "paused") {
@@ -67,10 +119,15 @@ export class ExecutionExecutor extends EventEmitter {
 				}
 			} catch (error) {
 				console.error(`[ExecutionExecutor] Step execution failed:`, error);
-				this.emit("step:failed", { task: context.task, step, error });
+				this.emit("step:failed", {
+					task: context.tasks.current,
+					step,
+					error,
+				});
 				throw error;
 			}
 		}
+		console.log("results", results);
 
 		return results;
 	}
@@ -79,7 +136,7 @@ export class ExecutionExecutor extends EventEmitter {
 		step: ExecutionStep,
 		context: ExecutionContext,
 	): Promise<any> {
-		console.log(`[ExecutionExecutor] Executing step: ${step.id}`);
+		console.log(`[ExecutionExecutor] "execute" step: ${step.id}`);
 
 		try {
 			// 1. 准备执行上下文
@@ -96,7 +153,6 @@ export class ExecutionExecutor extends EventEmitter {
 					context,
 				);
 			}
-
 			// 4. 处理纯文本响应
 			return {
 				success: true,
@@ -122,14 +178,14 @@ export class ExecutionExecutor extends EventEmitter {
 	private async getExecutionPlan(step: ExecutionStep, context: any) {
 		const executionPrompt = EXECUTION_PROMPT(
 			step.content,
-			JSON.stringify(context),
-			this.getAvailableToolsDescription(),
+			context,
+			await this.getAvailableToolsDescription(step.tools),
 		);
 
 		return await this.llmService.chat(
 			[{ role: "user", content: executionPrompt }],
 			{
-				functions: await this.getToolFunctions(),
+				functions: await this.getToolFunctions(step.tools),
 				model: "gpt-4o-mini",
 			},
 		);
@@ -162,7 +218,7 @@ export class ExecutionExecutor extends EventEmitter {
 		}
 
 		const result = await this.toolExecutor.executeTool(tool, args);
-
+		console.log("tool result", result);
 		// 缓存结果
 		if (result.success) {
 			const ttl = this.getToolCacheTTL(name);
@@ -183,7 +239,33 @@ export class ExecutionExecutor extends EventEmitter {
 	private prepareExecutionContext(
 		step: ExecutionStep,
 		context: ExecutionContext,
-	) {
+	): any {
+		// Get previous step results
+		const currentTaskExecution =
+			context.state.taskExecutions[context.tasks.current.id];
+		const previousStepResults = currentTaskExecution.steps.completed.reduce(
+			(acc, step) => ({
+				...acc,
+				[step.id]: currentTaskExecution.results[step.id],
+			}),
+			{},
+		);
+
+		// Find previous dependent tasks
+		const previousTasks = context.tasks.history
+			.filter((task) => context.tasks.current.dependencies?.includes(task.id))
+			.map((task) => ({
+				id: task.id,
+				title: task.title,
+				description: task.description,
+			}));
+		// Get relevant memories for the current task and step
+		const relevantMemories = this.memoryManager.findRelevantMemories(
+			context.tasks.current,
+			context,
+			5,
+		);
+
 		return {
 			step: {
 				id: step.id,
@@ -191,23 +273,34 @@ export class ExecutionExecutor extends EventEmitter {
 				type: step.type,
 				tools: step.tools,
 			},
-			task: {
-				id: context.task.id,
-				title: context.task.title,
+			currentTask: {
+				id: context.tasks.current.id,
+				title: context.tasks.current.title,
 				goal: context.goal,
 			},
-			previousResults: context.state.results,
+			constraints: context.constraints,
+			memories: relevantMemories,
+			previousStepResults,
+			previousTasks,
 			availableTools: Object.keys(context.tools),
 		};
 	}
 
-	private async getToolFunctions() {
-		const tools = await this.toolExecutor.getAvailableTools();
-		return Object.entries(tools).map(([id, tool]) => ({
-			name: id,
-			description: tool.description,
-			parameters: tool.parameters,
-		}));
+	private async getToolFunctions(stepTools?: string[]) {
+		if (!stepTools?.length) {
+			return [];
+		}
+
+		const allTools = await this.toolExecutor.getAvailableTools();
+
+		// 只返回步骤中指定的工具
+		return stepTools
+			.filter((toolId) => allTools[toolId]) // 确保工具存在
+			.map((toolId) => ({
+				name: toolId,
+				description: allTools[toolId].description,
+				parameters: allTools[toolId].parameters,
+			}));
 	}
 
 	private getToolCacheTTL(toolId: string): number {
@@ -226,9 +319,19 @@ export class ExecutionExecutor extends EventEmitter {
 		});
 	}
 
-	private getAvailableToolsDescription(): string {
-		return Object.entries(this.toolExecutor)
-			.map(([id, tool]) => `${id}: ${tool.description}`)
+	private async getAvailableToolsDescription(
+		stepTools?: string[],
+	): Promise<string> {
+		if (!stepTools?.length) {
+			return "";
+		}
+
+		const allTools = await this.toolExecutor.getAvailableTools();
+
+		// 只返回步骤中指定的工具描述
+		return stepTools
+			.filter((toolId) => allTools[toolId]) // 确保工具存在
+			.map((toolId) => `${toolId}: ${allTools[toolId].description}`)
 			.join("\n");
 	}
 
