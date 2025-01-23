@@ -29,7 +29,7 @@ export interface FileMetadata {
 export interface StoredFile {
 	id: string;
 	path: string; // 使用路径作为主要的组织结构
-	content: string;
+	content: string; // 确保这是必需的
 	metadata: FileMetadata;
 	lastModified: number;
 }

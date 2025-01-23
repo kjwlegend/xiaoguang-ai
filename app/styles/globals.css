@@ -1,0 +1,45 @@
+/* Markdown 样式覆盖 */
+.prose {
+	--tw-prose-body: theme("colors.gray[300]");
+	--tw-prose-headings: theme("colors.white");
+	--tw-prose-links: theme("colors.blue[400]");
+	--tw-prose-bold: theme("colors.white");
+	--tw-prose-counters: theme("colors.gray[400]");
+	--tw-prose-bullets: theme("colors.gray[400]");
+	--tw-prose-hr: theme("colors.gray[700]");
+	--tw-prose-quotes: theme("colors.gray[300]");
+	--tw-prose-quote-borders: theme("colors.gray[700]");
+	--tw-prose-captions: theme("colors.gray[400]");
+	--tw-prose-code: theme("colors.white");
+	--tw-prose-pre-code: theme("colors.gray[300]");
+	--tw-prose-pre-bg: theme("colors.gray[900]");
+	--tw-prose-invert-body: theme("colors.gray[300]");
+	--tw-prose-invert-headings: theme("colors.white");
+	--tw-prose-invert-links: theme("colors.blue[400]");
+	--tw-prose-invert-bold: theme("colors.white");
+	--tw-prose-invert-counters: theme("colors.gray[400]");
+	--tw-prose-invert-bullets: theme("colors.gray[400]");
+	--tw-prose-invert-hr: theme("colors.gray[700]");
+	--tw-prose-invert-quotes: theme("colors.gray[300]");
+	--tw-prose-invert-quote-borders: theme("colors.gray[700]");
+	--tw-prose-invert-captions: theme("colors.gray[400]");
+	--tw-prose-invert-code: theme("colors.white");
+	--tw-prose-invert-pre-code: theme("colors.gray[300]");
+	--tw-prose-invert-pre-bg: theme("colors.gray[900]");
+}
+
+/* 代码块样式 */
+.prose pre {
+	background-color: theme("colors.gray[900]") !important;
+	border-radius: theme("borderRadius.lg");
+	margin: 0 !important;
+	padding: theme("spacing.4") !important;
+}
+
+/* 内联代码样式 */
+.prose :not(pre) > code {
+	background-color: theme("colors.gray[800]");
+	padding: theme("spacing[0.5]") theme("spacing.2");
+	border-radius: theme("borderRadius.md");
+	font-size: 0.875em;
+}

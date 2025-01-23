@@ -66,6 +66,7 @@ export class TaskQueue
 		if (this.status === "paused") {
 			this.status = "idle";
 			this.emit("queue:resumed", undefined);
+			this.saveState().catch(console.error);
 			this.processNextTask();
 		}
 	}
@@ -78,6 +79,7 @@ export class TaskQueue
 			clearTimeout(this.processingTimeout);
 			this.processingTimeout = undefined;
 		}
+		this.saveState().catch(console.error);
 	}
 
 	resume(): void {

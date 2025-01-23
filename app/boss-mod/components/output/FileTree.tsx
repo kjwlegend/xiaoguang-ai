@@ -23,7 +23,7 @@ import {
 import { useState, useEffect } from "react";
 import { StoredFile } from "../../services/storage/types";
 import { workspaceManager } from "../../services/workspace/manager";
-import { WorkspaceEvents } from "../../services/workspace/types";
+import { WorkspaceEventMap } from "../../services/workspace/types";
 
 interface FileTreeProps {
 	onSelect: (file: StoredFile) => void;
@@ -56,7 +56,7 @@ export function FileTree({ onSelect, onRefresh, projectId }: FileTreeProps) {
 			"file:saved",
 			"file:deleted",
 			"workspace:cleared",
-		] as (keyof WorkspaceEvents)[];
+		] as (keyof WorkspaceEventMap)[];
 
 		events.forEach((event) => {
 			workspaceManager.on(event, handleFilesUpdated);
@@ -72,15 +72,15 @@ export function FileTree({ onSelect, onRefresh, projectId }: FileTreeProps) {
 	async function loadFiles() {
 		try {
 			setLoading(true);
-			let files = await workspaceManager.listWorkspaceFiles();
-			if (projectId) {
-				files = files.filter((file) => file.path.startsWith(`${projectId}`));
-			}
+			const files = await workspaceManager.listFiles();
+			const filteredFiles = projectId
+				? files.filter((file) => file.path.startsWith(projectId))
+				: files;
 
-			const tree = buildFileTree(files);
+			const tree = buildFileTree(filteredFiles);
 			setFiles(tree);
 		} catch (error) {
-			console.error("Error loading files:", error);
+			console.error("加载文件失败:", error);
 		} finally {
 			setLoading(false);
 		}
@@ -148,7 +148,7 @@ export function FileTree({ onSelect, onRefresh, projectId }: FileTreeProps) {
 	const refresh = async () => {
 		setLoading(true);
 		try {
-			await workspaceManager.refreshFiles();
+			await workspaceManager.listFiles();
 			if (onRefresh) {
 				onRefresh();
 			}
@@ -241,6 +241,31 @@ function FileTreeNode({ node, onSelect, level }: FileTreeNodeProps) {
 		}
 	}
 
+	const handleExport = async (e: React.MouseEvent) => {
+		e.stopPropagation();
+		if (node.file) {
+			try {
+				const content = node.file.content;
+				if (!content) {
+					console.error("文件内容为空");
+					return;
+				}
+
+				const blob = new Blob([content], { type: "text/plain" });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement("a");
+				a.href = url;
+				a.download = node.name;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(url);
+			} catch (error) {
+				console.error("导出文件失败:", error);
+			}
+		}
+	};
+
 	return (
 		<div>
 			<ContextMenu>
@@ -275,12 +300,7 @@ function FileTreeNode({ node, onSelect, level }: FileTreeNodeProps) {
 					</div>
 				</ContextMenuTrigger>
 				<ContextMenuContent>
-					<ContextMenuItem
-						onClick={(e) => {
-							e.stopPropagation();
-							// 导出功能实现
-						}}
-					>
+					<ContextMenuItem onClick={handleExport}>
 						<Download className="mr-2 h-4 w-4" />
 						导出
 					</ContextMenuItem>

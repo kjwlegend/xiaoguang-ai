@@ -1,3 +1,5 @@
+"use client";
+
 import ReactMarkdown from "react-markdown";
 import "katex/dist/katex.min.css";
 import RemarkMath from "remark-math";
@@ -5,16 +7,13 @@ import RemarkBreaks from "remark-breaks";
 import RehypeKatex from "rehype-katex";
 import RemarkGfm from "remark-gfm";
 import RehypeHighlight from "rehype-highlight";
-import { useRef, useState, RefObject, useEffect, useMemo } from "react";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { copyToClipboard } from "../utils";
 import mermaid from "mermaid";
-
-import LoadingIcon from "@/app/icons/three-dots.svg";
-import React from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { showImageModal } from "./ui-lib";
-
-import { Modal } from "@/app/components/ui-lib"; // 确保你有一个 Modal 组件
 import { Copy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +22,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import LoadingIcon from "@/app/icons/three-dots.svg";
+import React from "react";
 
 export function Mermaid(props: { code: string }) {
 	const ref = useRef<HTMLDivElement>(null);
@@ -176,6 +177,7 @@ export function PreCode(props: { children: any }) {
 		</>
 	);
 }
+
 function escapeBrackets(text: string) {
 	const pattern =
 		/(```[\s\S]*?```|`.*?`)|\\\[([\s\S]*?[^\\])\\\]|\\\((.*?)\\\)/g;
@@ -193,6 +195,7 @@ function escapeBrackets(text: string) {
 		},
 	);
 }
+
 function escapeDollarNumber(text: string) {
 	let escapedText = "";
 
@@ -209,14 +212,14 @@ function escapeDollarNumber(text: string) {
 
 	return escapedText;
 }
+
 function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 	const escapedContent = useMemo(() => {
 		return escapeBrackets(escapeDollarNumber(props.content));
 	}, [props.content]);
 
 	return (
-		<div style={{ fontSize: "inherit" }}>
-			{/* {props.imageBase64 && <img src={props.imageBase64} alt="" />} */}
+		<div className="markdown-body" style={{ fontSize: "inherit" }}>
 			<ReactMarkdown
 				remarkPlugins={[RemarkMath as any, RemarkGfm, RemarkBreaks]}
 				rehypePlugins={
@@ -235,12 +238,30 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 					pre: PreCode as any,
 					p: (pProps) => <p {...pProps} dir="auto" />,
 					code: ({
+						inline,
 						className,
 						children,
 						...props
-					}: React.ComponentPropsWithoutRef<"code">) => {
+					}: {
+						inline?: boolean;
+						className?: string;
+						children: React.ReactNode;
+					}) => {
 						const match = /language-(\w+)/.exec(className || "");
 						const lang = match && match[1];
+
+						if (!inline && match) {
+							return (
+								<SyntaxHighlighter
+									style={vscDarkPlus}
+									language={match[1]}
+									PreTag="div"
+									{...props}
+								>
+									{String(children).replace(/\n$/, "")}
+								</SyntaxHighlighter>
+							);
+						}
 
 						if (lang === "svg" || lang === "html") {
 							return (
@@ -269,6 +290,7 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 						);
 					},
 				}}
+				className="prose prose-invert max-w-none"
 			>
 				{escapedContent}
 			</ReactMarkdown>
@@ -284,9 +306,12 @@ export function Markdown(
 		loading?: boolean;
 		fontSize?: number;
 		imageBase64?: string;
+		children?: string;
 	} & React.DOMAttributes<HTMLDivElement>,
 ) {
 	const mdRef = useRef<HTMLDivElement>(null);
+	const content = props.content || props.children || "";
+
 	return (
 		<div
 			className="markdown-body"
@@ -301,10 +326,7 @@ export function Markdown(
 			{props.loading ? (
 				<LoadingIcon />
 			) : (
-				<MarkdownContent
-					content={props.content}
-					imageBase64={props.imageBase64}
-				/>
+				<MarkdownContent content={content} imageBase64={props.imageBase64} />
 			)}
 		</div>
 	);
