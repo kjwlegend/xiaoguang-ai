@@ -1,9 +1,10 @@
 import { OutputService } from "../output/types";
+import { FileType } from "../storage/types";
 import { Task } from "../tasks/types";
 import { ExecutionResult, ReflectionResult, ExecutionStep } from "./types";
 
 interface OutputGenerationOptions {
-	format?: "markdown" | "json" | "text";
+	format?: FileType;
 	includeMetrics?: boolean;
 	includeDiagnostics?: boolean;
 }
@@ -12,10 +13,11 @@ export class ExecutionOutputManager {
 	constructor(private outputService: OutputService) {}
 
 	async generateFinalOutput(
+		goal: string,
 		task: Task,
 		result: ExecutionResult,
 		reflection: ReflectionResult,
-		options: OutputGenerationOptions = { format: "markdown" },
+		options: OutputGenerationOptions = { format: "document" },
 	): Promise<void> {
 		try {
 			// 1. 生成执行摘要
@@ -30,7 +32,7 @@ export class ExecutionOutputManager {
 			);
 
 			// 3. 保存输出文件
-			await this.saveOutputFiles(task.id, {
+			await this.saveOutputFiles(goal, task.id, {
 				summary,
 				report,
 				result,
@@ -142,6 +144,7 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 	}
 
 	private async saveOutputFiles(
+		goal: string,
 		taskId: string,
 		data: {
 			summary: string;
@@ -150,15 +153,13 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 			reflection: ReflectionResult;
 		},
 	): Promise<void> {
-		const timestamp = new Date().toISOString();
-		const baseDir = `${taskId}/output`;
+		const baseDir = `${goal}/${taskId}/`;
 
 		// 保存摘要
 		await this.outputService.handleFileOperation({
 			operation: "create",
 			path: `${baseDir}/summary.md`,
 			content: data.summary,
-			metadata: { timestamp, taskId, stepId: "summary" },
 		});
 
 		// 保存详细报告
@@ -166,24 +167,21 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 			operation: "create",
 			path: `${baseDir}/report.md`,
 			content: data.report,
-			metadata: { timestamp, taskId, stepId: "report" },
 		});
 
-		// 保存原始结果
-		await this.outputService.handleFileOperation({
-			operation: "create",
-			path: `${baseDir}/result.json`,
-			content: JSON.stringify(data.result, null, 2),
-			metadata: { timestamp, taskId, stepId: "result" },
-		});
+		// // 保存原始结果
+		// await this.outputService.handleFileOperation({
+		// 	operation: "create",
+		// 	path: `${baseDir}/result.json`,
+		// 	content: JSON.stringify(data.result, null, 2),
+		// });
 
-		// 保存反思数据
-		await this.outputService.handleFileOperation({
-			operation: "create",
-			path: `${baseDir}/reflection.json`,
-			content: JSON.stringify(data.reflection, null, 2),
-			metadata: { timestamp, taskId, stepId: "reflection" },
-		});
+		// // 保存反思数据
+		// await this.outputService.handleFileOperation({
+		// 	operation: "create",
+		// 	path: `${baseDir}/reflection.json`,
+		// 	content: JSON.stringify(data.reflection, null, 2),
+		// });
 	}
 
 	private async updateTaskOutputStatus(
@@ -210,11 +208,35 @@ ${result.error ? `### Error\n\`\`\`\n${result.error}\n\`\`\`` : ""}
 
 ### Steps Summary
 ${result.steps
-	.map(
-		(step, index) => `
-${index + 1}. ${step.type}: ${step.content} ${step.status === "completed" ? "✅" : "❌"}`,
-	)
+	.map((step, index) => {
+		const stepOutput = result.output[index];
+		return `
+---
+#### ${index + 1}. : ${step.content}
+   Result: \n ${this.formatStepResult(stepOutput.output)}`;
+	})
 	.join("\n")}`;
+	}
+
+	private formatStepResult(result: any): string {
+		if (!result) return "No result available";
+
+		if (result.error) {
+			return `❌ Error: ${result.error}`;
+		}
+
+		if (typeof result === "string") {
+			return result;
+		}
+
+		if (typeof result === "object") {
+			return JSON.stringify(result, null, 2)
+				.split("\n")
+				.map((line) => `    ${line}`) // 添加缩进
+				.join("\n");
+		}
+
+		return String(result);
 	}
 
 	private generateReflectionSection(reflection: ReflectionResult): string {
@@ -229,7 +251,13 @@ ${reflection.quality.strengths.map((s) => `- ${s}`).join("\n")}
 ${reflection.quality.weaknesses.map((w) => `- ${w}`).join("\n")}
 
 ### Improvements
-${reflection.improvements.map((i) => `- ${i}`).join("\n")}
+${reflection.improvements
+	.map((improvement) => {
+		return Object.entries(improvement)
+			.map(([key, value]) => `- **${key}**: ${value}`)
+			.join("\n");
+	})
+	.join("\n")}
 
 ### Learnings
 ${reflection.learnings

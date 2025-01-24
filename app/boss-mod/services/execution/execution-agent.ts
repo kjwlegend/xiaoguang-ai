@@ -197,6 +197,7 @@ export class ExecutionAgent
 
 				// 6. 生成最终输出
 				const taskExecution = this.context.state.taskExecutions[task.id];
+
 				const result: ExecutionResult = {
 					success: reflection.success,
 					task,
@@ -204,7 +205,12 @@ export class ExecutionAgent
 					steps: taskExecution.steps.completed,
 				};
 
-				await this.outputManager.generateFinalOutput(task, result, reflection);
+				await this.outputManager.generateFinalOutput(
+					this.context.goal,
+					task,
+					result,
+					reflection,
+				);
 
 				this.emit("execution:completed", {
 					taskId: task.id,

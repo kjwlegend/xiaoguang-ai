@@ -13,10 +13,13 @@ import { nanoid } from "nanoid";
 import { OutputEvents } from "./types";
 import path from "path";
 import { PlanningResult } from "../planning/types";
+import { workspaceManager, WorkspaceManager } from "../workspace/manager";
 
 export class OutputServiceImpl extends EventEmitter implements OutputService {
+	private workspaceManager: WorkspaceManager;
 	constructor() {
 		super();
+		this.workspaceManager = workspaceManager;
 	}
 
 	on<E extends keyof OutputEvents>(
@@ -47,8 +50,8 @@ export class OutputServiceImpl extends EventEmitter implements OutputService {
 				created: Date.now(),
 				updated: Date.now(),
 				version: "1.0.0",
-				status: "draft",
 				contentType: options.metadata?.contentType,
+				size: 0,
 			},
 			lastModified: Date.now(),
 		};
@@ -56,10 +59,10 @@ export class OutputServiceImpl extends EventEmitter implements OutputService {
 		try {
 			const content = await this.processExecutionResult(result);
 			file.content = content;
-
+			file.metadata.size = new Blob([content]).size;
 			// 确保项目目录存在
 			await this.ensureProjectStructure(options.projectId);
-			await storage.saveFile(file.path, file);
+			await this.workspaceManager.saveFile(file.path, file);
 
 			this.emit("file:generated", file);
 			return file;
@@ -91,7 +94,6 @@ export class OutputServiceImpl extends EventEmitter implements OutputService {
 		return `# Execution Summary
 Success: ${result.success}
 Steps Completed: ${result.steps.length}
-Duration: ${result.metrics.duration}ms
 `;
 	}
 
@@ -116,9 +118,9 @@ ${JSON.stringify(result.output[index], null, 2)}
 
 	private generateMetricsSection(result: ExecutionResult): string {
 		return `# Execution Metrics
-- Duration: ${result.metrics.duration}ms
-- Tools Used: ${result.metrics.toolsUsed.join(", ")}
-- Memory Accessed: ${result.metrics.memoryAccessed}
+- Duration: ${result.metrics?.duration}ms
+- Tools Used: ${result.metrics?.toolsUsed.join(", ")}
+- Memory Accessed: ${result.metrics?.memoryAccessed}
 `;
 	}
 
@@ -146,7 +148,9 @@ ${JSON.stringify(result.output[index], null, 2)}
 			},
 		};
 
-		await storage.saveFile(updated.path, updated);
+		updated.metadata.size = new Blob([updated.content]).size;
+
+		await this.workspaceManager.saveFile(updated.path, updated);
 		return updated;
 	}
 
@@ -187,12 +191,14 @@ ${JSON.stringify(result.output[index], null, 2)}
 		// 3. 更新元数据
 		document.metadata = {
 			...document.metadata,
+			isDirectory: false,
 			updated: Date.now(),
 			version: this.incrementVersion(document.metadata.version),
+			size: new Blob([document.content]).size,
 		};
 
 		// 4. 保存到存储
-		await storage.saveFile(document.path, document);
+		await this.workspaceManager.saveFile(document.path, document);
 
 		// 5. 发出事件
 		this.emit("file:updated", document);
@@ -216,7 +222,8 @@ ${JSON.stringify(result.output[index], null, 2)}
 					created: Date.now(),
 					updated: Date.now(),
 					version: "1.0.0",
-					status: "draft",
+					size: 0,
+					contentType: "document",
 				},
 				lastModified: Date.now(),
 			};
@@ -233,16 +240,13 @@ ${JSON.stringify(result.output[index], null, 2)}
 
 		switch (ext) {
 			case "md":
-				return "markdown" as FileType;
+				return "document" as FileType;
 			case "api":
 			case "yaml":
 			case "json":
-				return "api" as FileType;
-			case "tech":
-			case "arch":
-				return "technical" as FileType;
+				return "code" as FileType;
 			default:
-				return "report" as FileType;
+				return "document" as FileType;
 		}
 	}
 
@@ -308,7 +312,8 @@ ${JSON.stringify(result.output[index], null, 2)}
 				created: Date.now(),
 				updated: Date.now(),
 				version: "1.0.0",
-				status: "draft",
+				contentType: "document",
+				size: 0,
 			},
 			lastModified: Date.now(),
 		};
@@ -321,7 +326,9 @@ ${JSON.stringify(result.output[index], null, 2)}
 			merged.content = this.smartMergeContents(files);
 		}
 
-		await storage.saveFile(merged.path, merged);
+		merged.metadata.size = new Blob([merged.content]).size;
+
+		await this.workspaceManager.saveFile(merged.path, merged);
 		return merged;
 	}
 
@@ -393,13 +400,13 @@ ${JSON.stringify(result.output[index], null, 2)}
 				created: Date.now(),
 				updated: Date.now(),
 				version: "1.0.0",
-				status: "active",
-				contentType: "plan",
+				size: new Blob([planContent]).size,
+				contentType: "document",
 			},
 			lastModified: Date.now(),
 		};
 
-		await storage.saveFile(planPath, planFile);
+		await this.workspaceManager.saveFile(planPath, planFile);
 		this.emit("plan:saved", planFile);
 		return planFile;
 	}
@@ -447,13 +454,13 @@ ${stepResult}
 				created: Date.now(),
 				updated: Date.now(),
 				version: "1.0.0",
-				status: "active",
-				contentType: "step",
+				contentType: "document",
+				size: new Blob([docContent]).size,
 			},
 			lastModified: Date.now(),
 		};
 
-		await storage.saveFile(stepPath, stepFile);
+		await this.workspaceManager.saveFile(stepPath, stepFile);
 		this.emit("step:saved", stepFile);
 		return stepFile;
 	}

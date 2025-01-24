@@ -25,7 +25,7 @@ export class TaskQueue
 	extends (EventEmitter as new () => TypedEventEmitter<TaskEventMap>)
 	implements ITaskQueue
 {
-	private status: QueueStatus = "idle";
+	private status: QueueStatus = "paused";
 	private executionQueue: string[] = [];
 	private currentTaskId: string | null = null;
 	private executionMetadata: Map<string, ExecutionMetadata> = new Map();
@@ -75,20 +75,22 @@ export class TaskQueue
 		this.subscribers.forEach((callback) => callback(this.status));
 	}
 
+	setStatus(status: QueueStatus): void {
+		if (this.status === status) return;
+
+		this.status = status;
+		this.emit(`queue:${status}`, undefined);
+		this.emitStatus();
+		this.saveState().catch(console.error);
+	}
+
 	start(): void {
-		if (this.status === "paused") {
-			this.status = "idle";
-			this.emit("queue:resumed", undefined);
-			this.emitStatus();
-			this.saveState().catch(console.error);
-			this.processNextTask();
-		}
+		this.setStatus("idle");
+		this.processNextTask();
 	}
 
 	pause(): void {
-		this.status = "paused";
-		this.emit("queue:paused", undefined);
-		this.emitStatus();
+		this.setStatus("paused");
 		if (this.processingTimeout) {
 			clearTimeout(this.processingTimeout);
 			this.processingTimeout = undefined;
@@ -118,7 +120,7 @@ export class TaskQueue
 		this.executionQueue = [];
 		this.currentTaskId = null;
 		this.executionMetadata.clear();
-		this.status = "idle";
+		this.setStatus("paused");
 		this.saveState().catch(console.error);
 	}
 
@@ -135,6 +137,7 @@ export class TaskQueue
 	}
 
 	private async processNextTask(): Promise<void> {
+		console.log("[TaskQueue] status", this.status);
 		if (this.status === "paused" || this.status === "processing") {
 			console.log(
 				"[TaskQueue] Skipping processNextTask - queue is",
@@ -147,13 +150,13 @@ export class TaskQueue
 
 		if (!taskId) {
 			console.log("[TaskQueue] No task to process, setting status to idle");
-			this.status = "idle";
+			this.setStatus("idle");
 			await this.saveState();
 			return;
 		}
 
 		// 设置处理状态，防止重复执行
-		this.status = "processing";
+		this.setStatus("processing");
 		this.currentTaskId = taskId;
 		await this.saveState();
 
@@ -227,6 +230,7 @@ export class TaskQueue
 					taskId,
 				);
 			}
+			this.setStatus("paused");
 		} finally {
 			// 确保只移除当前正在处理的任务
 			if (this.executionQueue[0] === taskId) {
@@ -243,8 +247,11 @@ export class TaskQueue
 				});
 			}
 
+			if (this.status === ("processing" as QueueStatus)) {
+				this.setStatus("idle");
+			}
+
 			this.currentTaskId = null;
-			this.status = "idle";
 			await this.saveState();
 
 			// 使用更安全的方式处理下一个任务

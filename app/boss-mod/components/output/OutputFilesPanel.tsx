@@ -80,7 +80,7 @@ export function OutputFilesPanel() {
 	return (
 		<div className="flex h-full flex-col space-y-4">
 			<div className="space-y-4 p-4">
-				<div className="flex space-x-2">
+				{/* <div className="flex space-x-2">
 					<div className="relative flex-1">
 						<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 						<Input
@@ -100,7 +100,7 @@ export function OutputFilesPanel() {
 							className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
 						/>
 					</Button>
-				</div>
+				</div> */}
 				<div className="flex items-center justify-between">
 					<h2 className="text-sm font-medium">输出文件</h2>
 					<Button variant="outline" size="sm" onClick={handleExport}>

@@ -152,7 +152,7 @@ export function FileTree({ onSelect, onRefresh, projectId }: FileTreeProps) {
 	const refresh = async () => {
 		setLoading(true);
 		try {
-			await workspaceManager.listFiles();
+			await loadFiles();
 			if (onRefresh) {
 				onRefresh();
 			}

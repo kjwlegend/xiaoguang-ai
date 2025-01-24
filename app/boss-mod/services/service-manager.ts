@@ -37,9 +37,9 @@ export class ServiceManager extends EventEmitter {
 	private _executionAgent: ExecutionAgent | null = null;
 	private _planningService: PlanningService | null = null;
 	private _workspaceManager: WorkspaceManager | null = null;
+	private _memoryService: MemoryService | null = null;
 
 	// 只读服务实例
-	private readonly memoryService: MemoryService = memoryService;
 	private readonly outputService: OutputService = outputService;
 	private readonly llmService: LLMService = new ClientLLMService();
 
@@ -103,11 +103,18 @@ export class ServiceManager extends EventEmitter {
 		return this._workspaceManager;
 	}
 
+	get memoryService(): MemoryService {
+		if (!this._memoryService) throw new Error("MemoryService not initialized");
+		return this._memoryService;
+	}
+
 	// 初始化所有服务
 	async initialize(): Promise<void> {
 		try {
 			console.log("[ServiceManager] Initializing services...");
-
+			// 5. 初始化 WorkspaceManager
+			this._workspaceManager = workspaceManager;
+			this._memoryService = memoryService;
 			// 1. 初始化 TaskManager
 			this._taskManager = new TaskManager();
 
@@ -132,9 +139,6 @@ export class ServiceManager extends EventEmitter {
 				this.llmService,
 			);
 
-			// 5. 初始化 WorkspaceManager
-			this._workspaceManager = workspaceManager;
-
 			// 设置服务间的事件监听
 			this.setupEventListeners();
 
@@ -157,6 +161,7 @@ export class ServiceManager extends EventEmitter {
 			this._executionAgent?.initialize?.(),
 			this._planningService?.clear(),
 			this._workspaceManager?.clear(),
+			this._memoryService?.clear(),
 		]);
 
 		// // 重置服务实例

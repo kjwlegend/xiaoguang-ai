@@ -260,8 +260,8 @@ export class IndexedDBStorage extends EventEmitter implements StorageService {
 				created: Date.now(),
 				updated: Date.now(),
 				version: "1.0.0",
-				status: "active",
 				isDirectory: true,
+				size: 0,
 			},
 			lastModified: Date.now(),
 		};

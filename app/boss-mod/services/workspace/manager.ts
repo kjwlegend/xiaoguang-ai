@@ -44,8 +44,8 @@ export class WorkspaceManager extends EventEmitter {
 	}
 
 	// 文件操作
-	async saveFile(path: string, content: string): Promise<void> {
-		await this.fileSystem.saveFile(path, content);
+	async saveFile(path: string, file: StoredFile): Promise<void> {
+		await this.fileSystem.saveFile(path, file);
 	}
 
 	async readFile(path: string): Promise<string> {

@@ -57,15 +57,12 @@ export function AgentControlPanel() {
 
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [isPaused, setIsPaused] = useState(true);
-	const [planningModel, setPlanningModel] = useState<ModelType>("gpt-4o");
-	const [memoryModel, setMemoryModel] = useState<ModelType>("gpt-4o");
-	const [actionModel, setActionModel] = useState<ModelType>("gpt-4o");
 
 	// 添加任务列表状态
 	const [tasksList, setTasksList] = useState<Task[]>([]);
 	const [queueStatus, setQueueStatus] = useState<
 		"idle" | "processing" | "paused"
-	>("idle");
+	>("paused");
 
 	// 添加 PlanningService 实例
 
@@ -123,19 +120,41 @@ export function AgentControlPanel() {
 		try {
 			console.log("[AgentControl] Starting partial system reset...", options);
 
+			// 检查是否所有可能的选项都为 true
+			const isFullReset =
+				options.planning === true &&
+				options.memory === true &&
+				options.action === true &&
+				options.output === true;
+
+			console.log("isFullReset", isFullReset, options);
+
+			if (isFullReset) {
+				// 完整重置
+				await services.cleanup();
+				await storage.clear();
+				setSelectedTaskId(null);
+				setIsPaused(true);
+
+				toast({
+					title: "系统重置",
+					description: "已完成全部系统重置",
+					variant: "default",
+				});
+				return;
+			}
+
+			// 部分重置
 			if (options.planning) {
 				await services.planningService.clear();
-				setPlanningModel("gpt-4o");
 			}
 
 			if (options.memory) {
-				await memoryService.clear();
-				setMemoryModel("gpt-4o");
+				await services.memoryService.clear();
 			}
 
 			if (options.action) {
 				await services.taskManager.clear();
-				setActionModel("gpt-4o");
 				setTasksList([]);
 			}
 
@@ -143,16 +162,8 @@ export function AgentControlPanel() {
 				await storage.clear();
 			}
 
-			// 如果所有选项都为 true，则执行完整重置
-			if (Object.values(options).every((value) => value === true)) {
-				await services.cleanup();
-				await storage.clear();
-				setSelectedTaskId(null);
-				setIsPaused(true);
-			}
-
 			toast({
-				title: "重置完成",
+				title: "部分重置完成",
 				description: "已重置选定的系统组件",
 				variant: "default",
 			});
@@ -208,13 +219,7 @@ export function AgentControlPanel() {
 			label: "重置全部",
 			color: "red",
 			icon: RefreshCcw,
-			onClick: () =>
-				handleReset({
-					planning: true,
-					memory: true,
-					action: true,
-					output: true,
-				}),
+			onClick: () => handleResetClick(),
 		},
 	] as const;
 
@@ -329,14 +334,7 @@ export function AgentControlPanel() {
 
 						<SystemStatus />
 						{/* Model Selection */}
-						<ModelSelector
-							planningModel={planningModel}
-							memoryModel={memoryModel}
-							actionModel={actionModel}
-							onPlanningModelChange={setPlanningModel}
-							onMemoryModelChange={setMemoryModel}
-							onActionModelChange={setActionModel}
-						/>
+						<ModelSelector />
 					</AccordionContent>
 				</AccordionItem>
 			</Accordion>

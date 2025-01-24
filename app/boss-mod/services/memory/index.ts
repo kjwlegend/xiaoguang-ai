@@ -114,6 +114,7 @@ export class MemoryServiceImpl extends EventEmitter implements MemoryService {
 		console.log("[MemoryService] Clearing all memories...");
 
 		this.memories.clear();
+		this.vectorStore.clear();
 		this.conceptIndex.clear();
 		this.taskIndex.clear();
 

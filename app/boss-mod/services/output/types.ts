@@ -29,7 +29,7 @@ export interface FileOperation {
 	operation: "create" | "write" | "append" | "shift";
 	path: string;
 	content: string;
-	metadata: {
+	metadata?: {
 		taskId: string;
 		stepId: string;
 		timestamp: number | string;

@@ -3,7 +3,7 @@ import type { FileMetadata } from "../../storage/types";
 
 export interface IWorkspaceFileSystem {
 	// 基础文件操作
-	saveFile(path: string, content: string): Promise<void>;
+	saveFile(path: string, file: StoredFile): Promise<void>;
 	readFile(path: string): Promise<string>;
 	deleteFile(path: string): Promise<void>;
 	listFiles(): Promise<StoredFile[]>;

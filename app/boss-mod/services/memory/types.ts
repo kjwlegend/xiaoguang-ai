@@ -96,6 +96,7 @@ export interface MemoryService extends EventEmitter {
 	// 记忆管理
 	consolidateMemories(domain: string): Promise<void>;
 	pruneMemories(threshold: number): Promise<void>;
+	clear(): Promise<void>;
 }
 
 export interface MemoryServiceEvents {

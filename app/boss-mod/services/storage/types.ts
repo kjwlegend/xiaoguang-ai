@@ -12,7 +12,21 @@ export interface StorageOptions {
 	expireIn?: number; // 过期时间(ms)
 }
 
-export type FileType = "markdown" | "api" | "technical" | "report";
+export type FileType =
+	| "markdown"
+	| "code"
+	| "ppt"
+	| "pdf"
+	| "docx"
+	| "csv"
+	| "json"
+	| "html"
+	| "txt"
+	| "image"
+	| "video"
+	| "audio"
+	| "document"
+	| "other";
 
 export interface FileMetadata {
 	title: string;
@@ -21,7 +35,7 @@ export interface FileMetadata {
 	created: number;
 	updated: number;
 	version: string;
-	status: "draft" | "published" | "active";
+	size: number;
 	isDirectory?: boolean; // 标记是否为目录
 	contentType?: string; // 用于标识内容类型
 }

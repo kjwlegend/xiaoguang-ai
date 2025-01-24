@@ -7,32 +7,27 @@ export class WorkspaceFileSystem implements IWorkspaceFileSystem {
 
 	private fileTree: StoredFile[] = [];
 
-	async saveFile(path: string, content: string): Promise<void> {
+	async saveFile(path: string, file: StoredFile): Promise<void> {
+		let fileToSave = file;
 		try {
 			// 确保路径规范化
 			const normalizedPath = this.normalizePath(path);
 
 			// 获取或创建元数据
 			const existingFile = await storage.readFile(normalizedPath);
-			const metadata: FileMetadata = existingFile?.metadata || {
-				created: Date.now(),
-				type: this.getFileType(path),
-				size: new Blob([content]).size,
+
+			// update metadata
+			const metadata = {
+				...existingFile?.metadata,
+				...fileToSave.metadata,
+				updated: Date.now(),
 			};
+			fileToSave.metadata = metadata;
 
-			metadata.updated = Date.now();
-
-			// 保存文件
-			const file: StoredFile = {
-				id: crypto.randomUUID(),
-				path: normalizedPath,
-				content,
-				metadata,
-				lastModified: Date.now(),
-			};
-
-			await storage.saveFile(normalizedPath, file);
+			await storage.saveFile(normalizedPath, fileToSave);
 			await this.buildFileTree();
+
+			console.log("[WorkspaceFileSystem] file saved", file);
 
 			this.eventManager.emit("file:saved", file);
 		} catch (error) {
