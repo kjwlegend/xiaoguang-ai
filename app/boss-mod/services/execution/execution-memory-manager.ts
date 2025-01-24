@@ -2,6 +2,7 @@ import { MemoryService } from "../memory/types";
 import { ExecutionContext, ReflectionResult } from "./types";
 import { Task } from "../tasks/types";
 import { TaskMemory } from "../memory/types";
+import { ModelPreference } from "../service-manager";
 
 interface MemoryStorageOptions {
 	importance?: number;
@@ -10,7 +11,10 @@ interface MemoryStorageOptions {
 }
 
 export class ExecutionMemoryManager {
-	constructor(private memoryService: MemoryService) {}
+	constructor(
+		private memoryService: MemoryService,
+		private modelPreference: ModelPreference,
+	) {}
 
 	async storeExecutionMemory(
 		reflection: ReflectionResult,

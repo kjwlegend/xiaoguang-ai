@@ -32,6 +32,12 @@ export function useWorkspaceActions() {
 
 			if (!task) return;
 
+			// 检查是否已存在相同 taskId 的 action
+			const existingAction = state.actions.find(
+				(action) => action.taskId === taskId,
+			);
+			if (existingAction) return;
+
 			const actionNode = createActionNode(taskId, task.title);
 			updateState({
 				actions: [...state.actions, actionNode],

@@ -25,6 +25,37 @@ import {
 import LoadingIcon from "@/app/icons/three-dots.svg";
 import React from "react";
 
+interface MarkdownConfig {
+	// 主题配置
+	theme?: {
+		container?: string; // 容器样式
+		prose?: string; // prose 样式
+		code?: string; // 代码块样式
+	};
+	// 功能开关
+	features?: {
+		mermaid?: boolean;
+		math?: boolean;
+		syntax?: boolean;
+		copyButton?: boolean;
+		preview?: boolean;
+	};
+	// 语法高亮配置
+	syntaxHighlighter?: {
+		theme?: any;
+		showLineNumbers?: boolean;
+	};
+	// 自定义代码块包装器配置
+	codeWrapper?: {
+		// 指定语言时使用的包装器
+		language?: string;
+		// 是否自动添加代码块符号
+		autoWrap?: boolean;
+		// 自定义包装模板
+		template?: (content: string) => string;
+	};
+}
+
 export function Mermaid(props: { code: string }) {
 	const ref = useRef<HTMLDivElement>(null);
 	const [hasError, setHasError] = useState(false);
@@ -213,6 +244,31 @@ function escapeDollarNumber(text: string) {
 	return escapedText;
 }
 
+function wrapWithCodeBlock(content: string, config?: MarkdownConfig): string {
+	if (!config?.codeWrapper?.autoWrap) return content;
+
+	let processedContent = content;
+
+	// 只有当指定了语言时才进行特殊处理
+	if (config.codeWrapper.language) {
+		try {
+			// 尝试解析和格式化 JSON
+			const parsed = JSON.parse(content);
+			processedContent = JSON.stringify(parsed, null, 2);
+		} catch (e) {
+			// 如果解析失败，保持原始内容
+			processedContent = content;
+		}
+	}
+
+	// 根据是否有语言来决定是否添加语言标识符
+	const codeBlockStart = config?.codeWrapper?.language
+		? `\`\`\`${config.codeWrapper.language}`
+		: "```";
+
+	return `${codeBlockStart}\n${processedContent}\n\`\`\``;
+}
+
 function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 	const escapedContent = useMemo(() => {
 		return escapeBrackets(escapeDollarNumber(props.content));
@@ -247,23 +303,12 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 						className?: string;
 						children: React.ReactNode;
 					}) => {
+						// 提取语言标识
 						const match = /language-(\w+)/.exec(className || "");
 						const lang = match && match[1];
 
-						if (!inline && match) {
-							return (
-								<SyntaxHighlighter
-									style={vscDarkPlus}
-									language={match[1]}
-									PreTag="div"
-									{...props}
-								>
-									{String(children).replace(/\n$/, "")}
-								</SyntaxHighlighter>
-							);
-						}
-
-						if (lang === "svg" || lang === "html") {
+						// 处理内联代码
+						if (inline) {
 							return (
 								<code className={className} {...props}>
 									{children}
@@ -271,6 +316,46 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 							);
 						}
 
+						// 处理代码块
+						if (match) {
+							// 确保代码内容是字符串并处理可能的 React 元素
+							const codeString = React.Children.toArray(children)
+								.map((child) =>
+									typeof child === "string"
+										? child
+										: (child as any)?.props?.children || "",
+								)
+								.join("");
+
+							// 特殊语言处理 (svg, html)
+							if (lang === "svg" || lang === "html") {
+								return (
+									<code className={className} {...props}>
+										{codeString}
+									</code>
+								);
+							}
+
+							// 其他语言使用 SyntaxHighlighter
+							return (
+								<SyntaxHighlighter
+									style={vscDarkPlus}
+									language={lang || "text"}
+									PreTag="div"
+									{...props}
+									wrapLines={true}
+									showLineNumbers={false}
+									customStyle={{
+										margin: 0,
+										background: "transparent",
+									}}
+								>
+									{codeString.trim()}
+								</SyntaxHighlighter>
+							);
+						}
+
+						// 默认代码渲染
 						return (
 							<code className={className} {...props}>
 								{children}
@@ -290,7 +375,7 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 						);
 					},
 				}}
-				className="prose prose-invert max-w-none"
+				// className=
 			>
 				{escapedContent}
 			</ReactMarkdown>
@@ -300,21 +385,79 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 
 export const MarkdownContent = React.memo(MarkdownWrapper);
 
-export function Markdown(
-	props: {
-		content: string;
-		loading?: boolean;
-		fontSize?: number;
-		imageBase64?: string;
-		children?: string;
-	} & React.DOMAttributes<HTMLDivElement>,
-) {
+interface MarkdownProps extends React.DOMAttributes<HTMLDivElement> {
+	content: string;
+	loading?: boolean;
+	fontSize?: number;
+	imageBase64?: string;
+	children?: string;
+	config?: MarkdownConfig;
+}
+
+export function Markdown({ config, ...props }: MarkdownProps) {
+	const defaultConfig: MarkdownConfig = {
+		theme: {
+			container: "markdown-body",
+			prose: "prose  max-w-none",
+			code: "relative group",
+		},
+		features: {
+			mermaid: true,
+			math: true,
+			syntax: true,
+			copyButton: true,
+			preview: true,
+		},
+		syntaxHighlighter: {
+			theme: vscDarkPlus,
+			showLineNumbers: false,
+		},
+		codeWrapper: {
+			language: undefined,
+			autoWrap: false,
+			template: undefined,
+		},
+	};
+
+	const mergedConfig = useMemo(
+		() => ({
+			...defaultConfig,
+			...config,
+			theme: { ...defaultConfig.theme, ...config?.theme },
+			features: { ...defaultConfig.features, ...config?.features },
+			syntaxHighlighter: {
+				...defaultConfig.syntaxHighlighter,
+				...config?.syntaxHighlighter,
+			},
+			codeWrapper: {
+				...defaultConfig.codeWrapper,
+				...config?.codeWrapper,
+			},
+		}),
+		[config],
+	);
+
 	const mdRef = useRef<HTMLDivElement>(null);
 	const content = props.content || props.children || "";
 
+	const processedContent = useMemo(() => {
+		// 如果内容是对象，先转换为字符串
+		let finalContent = content;
+		if (typeof content === "object") {
+			try {
+				finalContent = JSON.stringify(content, null, 2);
+			} catch (e) {
+				console.error("Failed to stringify content:", e);
+				finalContent = String(content);
+			}
+		}
+
+		return wrapWithCodeBlock(finalContent, config);
+	}, [content, config]);
+
 	return (
 		<div
-			className="markdown-body"
+			className={config?.theme?.container || "markdown-body"}
 			style={{
 				fontSize: `${props.fontSize ?? 14}px`,
 			}}
@@ -326,8 +469,29 @@ export function Markdown(
 			{props.loading ? (
 				<LoadingIcon />
 			) : (
-				<MarkdownContent content={content} imageBase64={props.imageBase64} />
+				<MarkdownContent
+					content={processedContent}
+					imageBase64={props.imageBase64}
+				/>
 			)}
 		</div>
 	);
 }
+
+export const markdownThemes = {
+	dark: {
+		container: "markdown-body bg-gray-900 text-gray-100",
+		prose: "prose prose-invert max-w-none prose-pre:bg-gray-800",
+		code: "relative group bg-gray-800 rounded-lg",
+	},
+	light: {
+		container: "markdown-body bg-white text-gray-900",
+		prose: "prose max-w-none prose-pre:bg-gray-100",
+		code: "relative group bg-gray-100 rounded-lg",
+	},
+	minimal: {
+		container: "markdown-body",
+		prose: "prose max-w-none",
+		code: "relative group",
+	},
+} as const;

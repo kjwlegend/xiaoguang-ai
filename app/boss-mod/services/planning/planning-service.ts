@@ -11,6 +11,7 @@ import { EventHandler } from "./services/event-handler";
 import { LLMService } from "@/app/services/llm/types";
 import { EVENTS, PLANNING_STATUS } from "./constants";
 import { IdGenerator } from "./utils/id-generator";
+import { ModelPreference } from "../service-manager";
 
 export class PlanningService extends EventEmitter implements IPlanningService {
 	private planGenerator: PlanGenerator;

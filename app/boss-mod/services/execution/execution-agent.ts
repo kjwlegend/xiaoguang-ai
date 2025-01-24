@@ -22,6 +22,7 @@ import { ExecutionMemoryManager } from "./execution-memory-manager";
 import { ExecutionOutputManager } from "./execution-output-manager";
 import { ToolExecutor } from "./types";
 import { toolExecutor } from "./tool-executor";
+import { ModelPreference } from "../service-manager";
 
 export class ExecutionAgent
 	extends EventEmitter
@@ -40,12 +41,16 @@ export class ExecutionAgent
 		private llmService: LLMService,
 		private taskManager: TaskManager,
 		private outputService: OutputService,
+		private modelPreference: ModelPreference,
 	) {
 		super();
 		this.toolExecutor = toolExecutor;
 		this.contextManager = new ExecutionContextManager();
 		this.analyzer = new ExecutionAnalyzer(llmService, memoryService);
-		this.memoryManager = new ExecutionMemoryManager(memoryService);
+		this.memoryManager = new ExecutionMemoryManager(
+			memoryService,
+			modelPreference,
+		);
 		this.outputManager = new ExecutionOutputManager(outputService);
 		this.executor = new ExecutionExecutor(
 			llmService,

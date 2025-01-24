@@ -34,6 +34,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 		files: [],
 		metadata: {},
 		currentPlan: undefined,
+		dailyUsage: 0,
+		lastUpdateDate: new Date().toISOString(),
 	});
 
 	useEffect(() => {
@@ -60,6 +62,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 				files: [],
 				metadata: {},
 				currentPlan: undefined,
+				dailyUsage: 0,
+				lastUpdateDate: new Date().toISOString(),
 			});
 		});
 

@@ -60,6 +60,19 @@ export class WorkspaceManager extends EventEmitter {
 		return this.fileSystem.listFiles();
 	}
 
+	// 用量管理
+	async getDailyUsage(): Promise<number> {
+		return this.stateManager.getDailyUsage();
+	}
+
+	async incrementDailyUsage(amount: number): Promise<void> {
+		return this.stateManager.incrementDailyUsage(amount);
+	}
+
+	async resetDailyUsage(): Promise<void> {
+		return this.stateManager.resetDailyUsage();
+	}
+
 	// 工作区操作
 	async initialize(): Promise<void> {
 		try {
@@ -103,6 +116,7 @@ export class WorkspaceManager extends EventEmitter {
 
 	// 私有方法
 	private getInitialState(): WorkspaceState {
+		const today = new Date().toISOString().split("T")[0];
 		return {
 			goal: "",
 			status: "thinking",
@@ -114,6 +128,8 @@ export class WorkspaceManager extends EventEmitter {
 			actions: [],
 			files: [],
 			metadata: {},
+			dailyUsage: 0,
+			lastUpdateDate: today,
 		};
 	}
 

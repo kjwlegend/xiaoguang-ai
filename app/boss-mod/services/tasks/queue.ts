@@ -32,7 +32,7 @@ export class TaskQueue
 	private readonly STORAGE_KEY = "task-queue";
 	private processingTimeout?: NodeJS.Timeout;
 	private _isSaving = false;
-
+	private subscribers: Set<(status: QueueStatus) => void> = new Set();
 	constructor(
 		private taskManager: TaskManager,
 		private executionAgent: ExecutionAgent,
@@ -62,10 +62,24 @@ export class TaskQueue
 		}
 	}
 
+	subscribe(callback: (status: QueueStatus) => void): () => void {
+		this.subscribers.add(callback);
+		return () => this.subscribers.delete(callback);
+	}
+
+	unsubscribe(callback: (status: QueueStatus) => void): void {
+		this.subscribers.delete(callback);
+	}
+
+	private emitStatus(): void {
+		this.subscribers.forEach((callback) => callback(this.status));
+	}
+
 	start(): void {
 		if (this.status === "paused") {
 			this.status = "idle";
 			this.emit("queue:resumed", undefined);
+			this.emitStatus();
 			this.saveState().catch(console.error);
 			this.processNextTask();
 		}
@@ -74,7 +88,7 @@ export class TaskQueue
 	pause(): void {
 		this.status = "paused";
 		this.emit("queue:paused", undefined);
-
+		this.emitStatus();
 		if (this.processingTimeout) {
 			clearTimeout(this.processingTimeout);
 			this.processingTimeout = undefined;

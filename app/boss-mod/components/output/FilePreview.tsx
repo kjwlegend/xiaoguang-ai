@@ -30,11 +30,11 @@ export function FilePreview({ selectedFile, onClose }: FilePreviewProps) {
 			try {
 				setLoading(true);
 				setError(null);
-				const content = await workspaceManager.readFile(selectedFile.path);
+				const content = await workspaceManager.readFile(selectedFile?.path!);
 				setFile({
 					...selectedFile,
 					content,
-				});
+				} as StoredFile);
 			} catch (err) {
 				setError(err instanceof Error ? err.message : "加载文件失败");
 			} finally {
@@ -196,16 +196,21 @@ export function FilePreview({ selectedFile, onClose }: FilePreviewProps) {
 
 			{/* 文件内容 */}
 			<ScrollArea className="flex-1">
-				<div className="rounded-lg bg-[#181818] p-4">
+				<div className="rounded-lg p-4">
 					{fileType === "markdown" ? (
-						<div className="prose prose-invert max-w-none">
-							<Markdown content={file.content} />
-						</div>
+						<Markdown content={file.content} />
 					) : fileType === "code" ? (
-						<div className="font-mono">
-							<Markdown content={formatCodeContent(file.content, language)} />
-						</div>
+						// <div className="font-mono">
+						<Markdown
+							config={{
+								codeWrapper: {
+									autoWrap: true,
+								},
+							}}
+							content={file.content}
+						/>
 					) : (
+						// </div>
 						<pre className="whitespace-pre-wrap font-sans">{file.content}</pre>
 					)}
 				</div>

@@ -64,11 +64,11 @@ export function SystemStatus() {
 						min={1}
 						max={maxConcurrency}
 					/>
-					{maxConcurrency === 1 && (
+					{/* {maxConcurrency === 1 && (
 						<span className="ml-2 text-xs text-muted-foreground">
 							升级会员可开启多任务并发
 						</span>
-					)}
+					)} */}
 				</div>
 			</div>
 

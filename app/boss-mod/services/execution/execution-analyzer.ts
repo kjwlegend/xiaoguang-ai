@@ -1,4 +1,4 @@
-import { LLMService } from "@/app/services/llm/types";
+import { LLMService, ModelType } from "@/app/services/llm/types";
 import { MemoryService } from "../memory/types";
 import { Task } from "../tasks/types";
 import { Tool } from "../tools/types";
@@ -12,12 +12,17 @@ import {
 import { ANALYSIS_PROMPT, REFLECTION_PROMPT } from "./prompts";
 import { parseAnalysisResponse, parseReflectionResponse } from "./parser";
 import { BaseTask } from "../tasks/types";
+import { ModelPreference, ServiceManager } from "../service-manager";
 
 export class ExecutionAnalyzer {
 	constructor(
 		private llmService: LLMService,
 		private memoryService: MemoryService,
 	) {}
+
+	get planningModel(): ModelType {
+		return ServiceManager.modelPreference.planningModel;
+	}
 
 	async analyze(
 		task: Task,
@@ -54,7 +59,7 @@ export class ExecutionAnalyzer {
 			// 5. 获取LLM分析结果
 			const response = await this.llmService.chat(
 				[{ role: "user", content: enhancedPrompt }],
-				{ model: "gpt-4o-mini" },
+				{ model: this.planningModel },
 			);
 
 			// 6. 解析和验证计划
@@ -83,7 +88,7 @@ export class ExecutionAnalyzer {
 			// 3. 获取LLM反思结果
 			const response = await this.llmService.chat(
 				[{ role: "user", content: reflectionPrompt }],
-				{ model: "gpt-4o-mini" },
+				{ model: this.planningModel },
 			);
 
 			// 4. 解析反思结果

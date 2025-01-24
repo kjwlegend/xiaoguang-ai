@@ -7,7 +7,7 @@ import { ActionsView } from "./components/workspace/ActionsView";
 
 export default function BossModPage() {
 	return (
-		<div className="flex h-full flex-col overflow-y-auto">
+		<div className="flex h-full flex-col overflow-y-auto bg-white">
 			<Tabs defaultValue="planning" className="flex-1">
 				<div className="sticky top-0 z-10 border-b bg-background px-4">
 					<TabsList>
