@@ -7,7 +7,7 @@ import { SystemStatus } from "./SystemStatus";
 
 import { useState, useEffect } from "react";
 import { Play, Pause, RotateCcw } from "lucide-react";
-import { BaseTask } from "../../services/tasks/types";
+import { BaseTask, QueueStatus } from "../../services/tasks/types";
 import { PlanningResult } from "../../services/planning/types";
 import { TaskType, TaskStatus, Task } from "../../services/tasks/types";
 import { useWorkspace } from "../../contexts/workspace";
@@ -18,8 +18,32 @@ import type { MemoryService } from "@/app/boss-mod/services/memory/types";
 import { UserStats, useChatBalanceStore } from "./UserStats";
 import { ModelSelector } from "./ModelSelector";
 import { useServices } from "../../contexts/service-context";
-// 定义模型类型
-export type ModelType = "gpt-4o" | "deepseek-chat" | "doubao-pro-32k";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
+} from "@/components/ui/accordion";
+
+import { Brain, Database, FileOutput, RefreshCcw } from "lucide-react";
+import { workspaceManager } from "../../services/workspace/manager";
+
+import type { ModelType } from "@/app/services/llm/types";
+
+// 添加重置类型定义
+interface ResetOptions {
+	planning?: boolean;
+	memory?: boolean;
+	action?: boolean;
+	output?: boolean;
+}
 
 export function AgentControlPanel() {
 	const { toast } = useToast();
@@ -39,10 +63,15 @@ export function AgentControlPanel() {
 
 	// 添加任务列表状态
 	const [tasksList, setTasksList] = useState<Task[]>([]);
+	const [queueStatus, setQueueStatus] = useState<
+		"idle" | "processing" | "paused"
+	>("idle");
 
 	// 添加 PlanningService 实例
 
 	const hasBalance = useChatBalanceStore((state) => state.hasBalance);
+
+	const [dailyUsage, setDailyUsage] = useState<number>(0);
 
 	// 监听任务变化
 	useEffect(() => {
@@ -62,36 +91,69 @@ export function AgentControlPanel() {
 		return () => taskManager.unsubscribe(handleTasksUpdate);
 	}, [taskManager]);
 
+	// 监听任务队列状态
+	useEffect(() => {
+		const handleTaskQueueUpdate = (status: QueueStatus) => {
+			setQueueStatus(status);
+			console.log("[AgentControl] Task queue status updated:", status);
+		};
+
+		const unsubscribe = taskQueue.subscribe(handleTaskQueueUpdate);
+		return () => unsubscribe();
+	}, [taskQueue]);
+
+	// 监听用量变化
+	useEffect(() => {
+		// 初始加载用量
+		const loadUsage = async () => {
+			const dailyUsage = await workspaceManager.getDailyUsage();
+			setDailyUsage(dailyUsage);
+		};
+
+		loadUsage();
+	}, []);
+
 	// 处理任务点击事件
 	const handleTaskClick = (taskId: string) => {
 		setSelectedTaskId(taskId);
 	};
 
 	// 重置系统的处理函数
-	const handleReset = async () => {
+	const handleReset = async (options: ResetOptions) => {
 		try {
-			console.log("[AgentControl] Starting system reset...");
+			console.log("[AgentControl] Starting partial system reset...", options);
 
-			// 1. clear service
-			await services.cleanup();
-			// 2. 清理 IndexedDB 数据
-			await storage.clear();
+			if (options.planning) {
+				await services.planningService.clear();
+				setPlanningModel("gpt-4o");
+			}
 
-			// 3. 重置本地状态
-			setSelectedTaskId(null);
-			setIsPaused(false);
-			setPlanningModel("gpt-4o");
-			setMemoryModel("gpt-4o");
-			setActionModel("gpt-4o");
+			if (options.memory) {
+				await memoryService.clear();
+				setMemoryModel("gpt-4o");
+			}
 
-			// 4. 重置任务列表和统计
-			setTasksList([]);
+			if (options.action) {
+				await services.taskManager.clear();
+				setActionModel("gpt-4o");
+				setTasksList([]);
+			}
 
-			console.log("[AgentControl] System reset completed");
+			if (options.output) {
+				await storage.clear();
+			}
+
+			// 如果所有选项都为 true，则执行完整重置
+			if (Object.values(options).every((value) => value === true)) {
+				await services.cleanup();
+				await storage.clear();
+				setSelectedTaskId(null);
+				setIsPaused(true);
+			}
 
 			toast({
-				title: "系统已重置",
-				description: "所有数据已清除",
+				title: "重置完成",
+				description: "已重置选定的系统组件",
 				variant: "default",
 			});
 		} catch (error) {
@@ -107,9 +169,54 @@ export function AgentControlPanel() {
 	// 处理重置按钮点击事件,显示确认对话框
 	const handleResetClick = () => {
 		if (window.confirm("确定要重置系统吗？这将清除所有数据！")) {
-			handleReset();
+			handleReset({ planning: true, memory: true, action: true, output: true });
 		}
 	};
+
+	// 添加重置按钮配置
+	const resetButtons = [
+		{
+			key: "planning",
+			label: "重置规划",
+			color: "yellow",
+			icon: Brain,
+			onClick: () => handleReset({ planning: true }),
+		},
+		{
+			key: "memory",
+			label: "重置记忆",
+			color: "blue",
+			icon: Database,
+			onClick: () => handleReset({ memory: true }),
+		},
+		{
+			key: "action",
+			label: "重置行动",
+			color: "green",
+			icon: Play,
+			onClick: () => handleReset({ action: true }),
+		},
+		{
+			key: "output",
+			label: "重置输出",
+			color: "purple",
+			icon: FileOutput,
+			onClick: () => handleReset({ output: true }),
+		},
+		{
+			key: "all",
+			label: "重置全部",
+			color: "red",
+			icon: RefreshCcw,
+			onClick: () =>
+				handleReset({
+					planning: true,
+					memory: true,
+					action: true,
+					output: true,
+				}),
+		},
+	] as const;
 
 	// 处理暂停/恢复执行的函数
 	const handlePauseResume = async () => {
@@ -161,24 +268,16 @@ export function AgentControlPanel() {
 
 	return (
 		<div className="flex h-full flex-col space-y-4 p-4">
-			{/* Goal Input */}
-			<div className="space-y-2">
-				<h2 className="text-lg font-semibold">目标设定</h2>
-				<div className="flex space-x-2">
-					<Input placeholder="输入你的目标..." />
-					<Button>开始</Button>
-				</div>
-			</div>
-
 			{/* Task Controls */}
 			<div className="space-y-2 border-t pt-4">
-				<h3 className="font-medium">任务控制</h3>
-				<div className="flex space-x-2">
+				<h3 className="font-medium">系统状态</h3>
+				<div className="flex flex-wrap gap-2">
 					<Button
 						variant={isPaused ? "default" : "secondary"}
 						size="sm"
 						onClick={handlePauseResume}
 						disabled={!hasBalance}
+						className="min-w-[120px]"
 					>
 						{isPaused ? (
 							<>
@@ -192,37 +291,63 @@ export function AgentControlPanel() {
 							</>
 						)}
 					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={handleResetClick}
-						className="text-red-500 hover:bg-red-50 hover:text-red-600"
-					>
-						<RotateCcw className="mr-2 h-4 w-4" />
-						重置系统
-					</Button>
+
+					{/* 重置下拉菜单 */}
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button variant="outline" size="sm" className="min-w-[100px]">
+								<RotateCcw className="mr-2 h-4 w-4" />
+								系统重置
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="end" className="w-[200px]">
+							{resetButtons.map(
+								({ key, label, color, icon: Icon, onClick }) => (
+									<DropdownMenuItem
+										key={key}
+										onClick={onClick}
+										className={`flex cursor-pointer items-center px-3 py-2 text-${color}-500 hover:text-${color}-600 hover:bg-${color}-50 focus:bg-${color}-50 transition-colors duration-200`}
+									>
+										<Icon className="mr-2 h-4 w-4" />
+										{label}
+									</DropdownMenuItem>
+								),
+							)}
+						</DropdownMenuContent>
+					</DropdownMenu>
 				</div>
 			</div>
 
 			{/* User Stats */}
 			<UserStats />
 
-			{/* System Status */}
-			<SystemStatus />
+			<Accordion type="single" collapsible>
+				<AccordionItem value="item-1">
+					<AccordionTrigger>系统配置</AccordionTrigger>
+					<AccordionContent>
+						{/* System Status */}
 
-			{/* Model Selection */}
-			<ModelSelector
-				planningModel={planningModel}
-				memoryModel={memoryModel}
-				actionModel={actionModel}
-				onPlanningModelChange={setPlanningModel}
-				onMemoryModelChange={setMemoryModel}
-				onActionModelChange={setActionModel}
-			/>
+						<SystemStatus />
+						{/* Model Selection */}
+						<ModelSelector
+							planningModel={planningModel}
+							memoryModel={memoryModel}
+							actionModel={actionModel}
+							onPlanningModelChange={setPlanningModel}
+							onMemoryModelChange={setMemoryModel}
+							onActionModelChange={setActionModel}
+						/>
+					</AccordionContent>
+				</AccordionItem>
+			</Accordion>
 
 			{/* Task Queue */}
 			<div className="flex-1 overflow-auto">
-				<TaskQueue tasksList={tasksList} onTaskClick={handleTaskClick} />
+				<TaskQueue
+					tasksList={tasksList}
+					onTaskClick={handleTaskClick}
+					queueStatus={queueStatus}
+				/>
 			</div>
 		</div>
 	);

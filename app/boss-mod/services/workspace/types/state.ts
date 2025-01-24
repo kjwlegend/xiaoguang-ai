@@ -36,8 +36,14 @@ export interface WorkspaceFileState {
 	metadata: Record<string, FileMetadata>;
 }
 
+export interface UsageStats {
+	dailyUsage: number;
+	lastUpdateDate: string; // ISO 格式的日期字符串
+}
+
 // 完整工作区状态
 export interface WorkspaceState
 	extends WorkspaceCoreState,
 		WorkspaceContentState,
-		WorkspaceFileState {}
+		WorkspaceFileState,
+		UsageStats {}

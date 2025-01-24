@@ -22,7 +22,10 @@ export default function BossModLayout({ children }: BossModLayoutProps) {
 			<WorkspaceProvider>
 				<WorkspaceActionsHandler />
 				<div className="h-screen">
-					<ResizablePanelGroup direction="horizontal" className="h-full">
+					<ResizablePanelGroup
+						direction="horizontal"
+						className="h-full bg-white"
+					>
 						{/* Left Panel - Agent Control */}
 						<ResizablePanel defaultSize={20} minSize={15} maxSize={30}>
 							<div className="h-full border-r">

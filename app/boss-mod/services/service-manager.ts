@@ -4,7 +4,7 @@ import type { MemoryService, TaskMemory } from "./memory/types";
 import type { OutputService } from "./output/types";
 import type { WorkspaceManager } from "./workspace/manager";
 
-import { LLMService } from "@/app/services/llm/types";
+import { LLMService, ModelType } from "@/app/services/llm/types";
 import { OpenAIService } from "@/app/services/llm/service";
 // 服务实现导入
 import { memoryService } from "./memory";
@@ -24,6 +24,12 @@ import type { ExecutionMetadata } from "./tasks/types";
 import { ClientLLMService } from "@/app/services/llm/client-service";
 import { EVENTS } from "./planning/constants";
 
+export interface ModelPreference {
+	planningModel: ModelType;
+	memoryModel: ModelType;
+	actionModel: ModelType;
+}
+
 export class ServiceManager extends EventEmitter {
 	// 核心服务实例
 	private _taskManager: TaskManager | null = null;
@@ -36,6 +42,37 @@ export class ServiceManager extends EventEmitter {
 	private readonly memoryService: MemoryService = memoryService;
 	private readonly outputService: OutputService = outputService;
 	private readonly llmService: LLMService = new ClientLLMService();
+
+	// 将 modelPreference 改为 static
+	private static _modelPreference: ModelPreference = {
+		planningModel: "gpt-4o-mini",
+		memoryModel: "gpt-4o-mini",
+		actionModel: "gpt-4o-mini",
+	};
+
+	// static getter
+	static get modelPreference(): ModelPreference {
+		return ServiceManager._modelPreference;
+	}
+
+	// static setter
+	static setModelPreference(preference: Partial<ModelPreference>) {
+		ServiceManager._modelPreference = {
+			...ServiceManager._modelPreference,
+			...preference,
+		};
+	}
+
+	// 实例方法仍然保留，但是调用 static 方法
+	setModelPreference(preference: Partial<ModelPreference>) {
+		ServiceManager.setModelPreference(preference);
+		this.emit("modelPreferenceChanged", ServiceManager._modelPreference);
+		console.log("modelPreferenceChanged", ServiceManager._modelPreference);
+	}
+
+	get modelPreference(): ModelPreference {
+		return ServiceManager.modelPreference;
+	}
 
 	// 服务访问器
 	get taskManager(): TaskManager {
@@ -80,6 +117,7 @@ export class ServiceManager extends EventEmitter {
 				this.llmService,
 				this._taskManager,
 				this.outputService,
+				this.modelPreference,
 			);
 			await this._executionAgent.initialize?.();
 

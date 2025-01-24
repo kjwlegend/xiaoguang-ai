@@ -9,7 +9,8 @@ import {
 import { EVENTS } from "../constants";
 import { EventEmitter } from "events";
 import { IdGenerator } from "../utils/id-generator";
-
+import { ModelPreference } from "../../service-manager";
+import { ServiceManager } from "../../service-manager";
 export interface IPlanGenerator {
 	generatePlan(context: PlanningContext): Promise<PlanningResult>;
 	refinePlan(plan: PlanningResult): Promise<PlanningResult>;
@@ -18,6 +19,10 @@ export interface IPlanGenerator {
 export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 	constructor(private llmService: LLMService) {
 		super();
+	}
+
+	get planningModel(): ModelType {
+		return ServiceManager.modelPreference.planningModel;
 	}
 
 	async generatePlan(context: PlanningContext): Promise<PlanningResult> {
@@ -93,7 +98,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		// 调用 LLM 生成计划
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
-			{ model: "deepseek-chat" as ModelType },
+			{ model: this.planningModel },
 		);
 
 		const parsedResponse = this.parsePlanResponse(response.content);
@@ -111,7 +116,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
 			{
-				model: "deepseek-chat", // 使用高级模型进行分析
+				model: this.planningModel,
 			},
 		);
 
@@ -130,7 +135,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
 			{
-				model: "deepseek-chat",
+				model: this.planningModel,
 			},
 		);
 

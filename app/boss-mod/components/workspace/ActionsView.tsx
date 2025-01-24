@@ -37,8 +37,9 @@ import {
 import { useWorkspace } from "@/app/boss-mod/contexts/workspace";
 import { useServices } from "@/app/boss-mod/contexts/service-context";
 import { toast } from "@/hooks/use-toast";
-import { Markdown } from "@/app/components/markdown";
+import { Markdown, markdownThemes } from "@/app/components/markdown";
 import { useWorkspaceActions } from "../../hooks/useWorkspaceActions";
+
 export function ActionsView() {
 	const [searchTerm, setSearchTerm] = useState("");
 	const [filterType, setFilterType] = useState<ExecutionType | "all">("all");
@@ -363,7 +364,15 @@ function ActionStepCard({
 								</Button>
 							</div>
 							<div className="prose prose-sm max-w-none text-green-700">
-								<Markdown content={step.result.output} />
+								<Markdown
+									content={step.result.output}
+									config={{
+										theme: {
+											...markdownThemes.dark,
+											prose: "prose prose-sm max-w-none prose-green",
+										},
+									}}
+								/>
 							</div>
 						</div>
 					)}

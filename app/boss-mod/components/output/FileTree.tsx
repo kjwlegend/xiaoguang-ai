@@ -11,6 +11,7 @@ import {
 	FileText,
 	FileCode,
 	FileCog,
+	Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +50,7 @@ export function FileTree({ onSelect, onRefresh, projectId }: FileTreeProps) {
 
 		const handleFilesUpdated = () => {
 			loadFiles();
+			console.log("handleFilesUpdated");
 		};
 
 		const events = [
@@ -77,6 +79,8 @@ export function FileTree({ onSelect, onRefresh, projectId }: FileTreeProps) {
 				? files.filter((file) => file.path.startsWith(projectId))
 				: files;
 
+			console.log("filteredFiles", filteredFiles);
+			console.log("projectId", projectId);
 			const tree = buildFileTree(filteredFiles);
 			setFiles(tree);
 		} catch (error) {
@@ -266,6 +270,18 @@ function FileTreeNode({ node, onSelect, level }: FileTreeNodeProps) {
 		}
 	};
 
+	const handleDelete = async (e: React.MouseEvent) => {
+		e.stopPropagation();
+		if (node.file) {
+			try {
+				await workspaceManager.deleteFile(node.file.path);
+				// 文件删除后会触发 file:deleted 事件，自动刷新列表
+			} catch (error) {
+				console.error("删除文件失败:", error);
+			}
+		}
+	};
+
 	return (
 		<div>
 			<ContextMenu>
@@ -304,6 +320,15 @@ function FileTreeNode({ node, onSelect, level }: FileTreeNodeProps) {
 						<Download className="mr-2 h-4 w-4" />
 						导出
 					</ContextMenuItem>
+					{node.type === "file" && (
+						<ContextMenuItem
+							onClick={handleDelete}
+							className="text-destructive"
+						>
+							<Trash2 className="mr-2 h-4 w-4" />
+							删除
+						</ContextMenuItem>
+					)}
 				</ContextMenuContent>
 			</ContextMenu>
 

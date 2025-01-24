@@ -8,32 +8,38 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 
-import type { ModelType } from "./AgentControlPanel";
+import { serviceManager } from "../../services/service-manager";
+import { useEffect, useState } from "react";
+import type { ModelType } from "@/app/services/llm/types";
 
 // 定义模型选项
 const MODEL_OPTIONS = [
 	{ value: "gpt-4o" as ModelType, label: "GPT-4o" },
+	{ value: "gpt-4o-mini" as ModelType, label: "GPT-4o-mini" },
 	{ value: "doubao-pro-32k" as ModelType, label: "豆包" },
 	{ value: "deepseek-chat" as ModelType, label: "DeepSeek" },
 ] as const;
 
-interface ModelSelectorProps {
-	planningModel: ModelType;
-	memoryModel: ModelType;
-	actionModel: ModelType;
-	onPlanningModelChange: (model: ModelType) => void;
-	onMemoryModelChange: (model: ModelType) => void;
-	onActionModelChange: (model: ModelType) => void;
-}
+export function ModelSelector() {
+	const [modelPreference, setModelPreference] = useState(
+		serviceManager.modelPreference,
+	);
 
-export function ModelSelector({
-	planningModel,
-	memoryModel,
-	actionModel,
-	onPlanningModelChange,
-	onMemoryModelChange,
-	onActionModelChange,
-}: ModelSelectorProps) {
+	useEffect(() => {
+		const handleModelChange = (newPreference: typeof modelPreference) => {
+			setModelPreference(newPreference);
+		};
+
+		serviceManager.on("modelPreferenceChanged", handleModelChange);
+		return () => {
+			serviceManager.off("modelPreferenceChanged", handleModelChange);
+		};
+	}, []);
+
+	const updateModel = (key: keyof typeof modelPreference, value: ModelType) => {
+		serviceManager.setModelPreference({ [key]: value });
+	};
+
 	return (
 		<div className="space-y-2 border-t pt-4">
 			<h3 className="font-medium">模型选择</h3>
@@ -41,8 +47,10 @@ export function ModelSelector({
 				<div className="flex items-center">
 					<label className="w-20 text-sm text-muted-foreground">规划模型</label>
 					<Select
-						value={planningModel}
-						onValueChange={(value) => onPlanningModelChange(value as ModelType)}
+						value={modelPreference.planningModel}
+						onValueChange={(value: ModelType) =>
+							updateModel("planningModel", value)
+						}
 					>
 						<SelectTrigger className="flex-1">
 							<SelectValue />
@@ -60,8 +68,10 @@ export function ModelSelector({
 				<div className="flex items-center">
 					<label className="w-20 text-sm text-muted-foreground">记忆模型</label>
 					<Select
-						value={memoryModel}
-						onValueChange={(value) => onMemoryModelChange(value as ModelType)}
+						value={modelPreference.memoryModel}
+						onValueChange={(value: ModelType) =>
+							updateModel("memoryModel", value)
+						}
 					>
 						<SelectTrigger className="flex-1">
 							<SelectValue />
@@ -79,8 +89,10 @@ export function ModelSelector({
 				<div className="flex items-center">
 					<label className="w-20 text-sm text-muted-foreground">行动模型</label>
 					<Select
-						value={actionModel}
-						onValueChange={(value) => onActionModelChange(value as ModelType)}
+						value={modelPreference.actionModel}
+						onValueChange={(value: ModelType) =>
+							updateModel("actionModel", value)
+						}
 					>
 						<SelectTrigger className="flex-1">
 							<SelectValue />

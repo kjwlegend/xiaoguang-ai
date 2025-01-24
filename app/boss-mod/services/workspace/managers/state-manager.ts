@@ -82,10 +82,31 @@ export class WorkspaceStateManager implements IWorkspaceStateManager {
 			actions: [],
 			files: [],
 			metadata: {},
+			dailyUsage: 0,
+			lastUpdateDate: new Date().toISOString(),
 		};
 
 		await this.updateState(initialState);
 		this.eventManager.emit("state:reset", undefined);
+	}
+
+	async resetDailyUsage(): Promise<void> {
+		const today = new Date().toISOString().split("T")[0];
+		await this.updateState({ dailyUsage: 0, lastUpdateDate: today });
+	}
+
+	async incrementDailyUsage(amount: number): Promise<void> {
+		const today = new Date().toISOString().split("T")[0];
+		await this.updateState({ dailyUsage: amount, lastUpdateDate: today });
+	}
+
+	async getDailyUsage(): Promise<number> {
+		const today = new Date().toISOString().split("T")[0];
+		const state = await this.getState();
+		if (state.lastUpdateDate !== today) {
+			await this.resetDailyUsage();
+		}
+		return state.dailyUsage;
 	}
 
 	validateState(state: Partial<WorkspaceState>): boolean {

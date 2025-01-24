@@ -1,5 +1,5 @@
 import { EventEmitter } from "events";
-import { LLMService } from "@/app/services/llm/types";
+import { LLMService, ModelType } from "@/app/services/llm/types";
 import { Tool } from "../tools/types";
 import {
 	ExecutionContext,
@@ -14,6 +14,7 @@ import { ToolResultCache } from "./cache";
 import { TaskStatus } from "../tasks/types";
 import { ExecutionMemoryManager } from "./execution-memory-manager";
 import { MemoryService } from "../memory/types";
+import { ModelPreference, ServiceManager } from "../service-manager";
 
 export class ExecutionExecutor extends EventEmitter {
 	private toolCache: ToolResultCache;
@@ -36,6 +37,10 @@ export class ExecutionExecutor extends EventEmitter {
 	) {
 		super();
 		this.toolCache = new ToolResultCache();
+	}
+
+	get actionModel(): ModelType {
+		return ServiceManager.modelPreference.actionModel;
 	}
 
 	async initialize(): Promise<void> {
@@ -189,7 +194,7 @@ export class ExecutionExecutor extends EventEmitter {
 			[{ role: "user", content: executionPrompt }],
 			{
 				functions: await this.getToolFunctions(step.tools),
-				model: "deepseek-chat",
+				model: this.actionModel,
 			},
 		);
 	}
