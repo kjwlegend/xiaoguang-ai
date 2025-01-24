@@ -155,60 +155,72 @@ export const EXECUTION_PROMPT = (
 	stepContent: string,
 	context: any,
 	toolsDescription: string,
-) => `You are an AI assistant tasked with executing a specific step in a larger task. 
-Let's approach this systematically:
+) => `You are an AI assistant focused on executing a SINGLE specific step within a larger project workflow.
 
-1. Current Task Context:
-   - Goal: ${context.currentTask.goal}
-   - Current Task: ${context.currentTask.title}
-   - Constraints: ${JSON.stringify(context.constraints)}
+<projectContext>
+Project Goal: ${context.goal}
+Project Constraints: ${JSON.stringify(context.constraints)}
+</projectContext>
 
-2. Previous completed tasks:
-   ${
-			context.previousTasks?.length > 0
-				? `Related Completed Tasks:
-        ${context.previousTasks
-					.map((task: Task) => `- ${task.title}: ${task.description}`)
-					.join("\n        ")}`
-				: "No previous related tasks."
-		}
+<currentTaskContext>
+Current Task: ${context.currentTask.title}
+Task Description: ${context.currentTask.description}
+</currentTaskContext>
 
-3. Step Information:
-   - Step ID: ${context.step.id}
-   - Step Content: ${stepContent}
-   ${
-			context.previousStepResults
-				? `\n4. Previous Step Results:
-        ${Object.entries(context.previousStepResults)
-					.map(
-						([stepId, result]: [string, any]) =>
-							`- Step ${stepId}: ${JSON.stringify(result.output)}`,
-					)
-					.join("\n        ")}`
-				: ""
-		}
+<currentStepFocus>
+CURRENT STEP TO EXECUTE:
+- Step ID: ${context.step.id}
+- Required Action: ${stepContent}
+- Expected Scope: Only execute what is specifically requested in this step
+</currentStepFocus>
 
-4. Related memories context:
-<relatedMemories>
+<availableContext>
+1. Previous Steps in Current Task:
+${
+	context.previousStepResults
+		? Object.entries(context.previousStepResults)
+				.map(
+					([stepId, result]: [string, any]) =>
+						`- Step ${stepId}: ${JSON.stringify(result.output)}`,
+				)
+				.join("\n")
+		: "No previous steps completed in this task."
+}
+
+2. Relevant Task History:
+${
+	context.previousTasks?.length > 0
+		? context.previousTasks
+				.map(
+					(task: Task) =>
+						`- Completed Task: ${task.title}
+				 Outcome: ${task.description}`,
+				)
+				.join("\n")
+		: "No previous related tasks."
+}
+
+3. Related Memories:
 ${
 	Array.isArray(context.memories)
-		? context.memories
-				.map((mem: TaskMemory) => `- Memory: ${mem.content}`)
-				.join("\n")
+		? context.memories.map((mem: TaskMemory) => `- ${mem.content}`).join("\n")
 		: context.memories
 }
-</relatedMemories>
+</availableContext>
 
+<tooling>
 Available Tools:
 ${toolsDescription}
+</tooling>
 
-Instructions:
-1. Analyze the step content and context carefully
-2. If a tool is needed, select the most appropriate one
-3. Execute the step using either a tool or provide a direct response
-4. Ensure the output aligns with the step's goal
+EXECUTION GUIDELINES:
+1. FOCUS: Execute ONLY what is specified in the current step
+2. SCOPE: Do not attempt to complete future steps or expand beyond the current requirement
+3. CONTEXT: Use available context only for informed decision-making
+4. TOOLS: Use tools only if explicitly required for this specific step
 
-Please proceed with the execution.`;
+Please execute this specific step and respond.
+  `;
 
 export const REFLECTION_PROMPT = (task: Task, results: any[]) => `
 You are analyzing the execution results of a task. Please provide a structured analysis.

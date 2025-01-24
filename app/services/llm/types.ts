@@ -2,7 +2,9 @@ export type ModelType =
 	| "gpt-4o"
 	| "gpt-4o-mini"
 	| "claude-2"
-	| "claude-instant";
+	| "claude-instant"
+	| "deepseek-chat"
+	| "doubao-32k-pro";
 
 export interface Message {
 	role: "system" | "user" | "assistant" | "function";

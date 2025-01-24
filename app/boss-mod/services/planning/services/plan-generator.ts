@@ -93,7 +93,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		// 调用 LLM 生成计划
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
-			{ model: "gpt-4o-mini" as ModelType },
+			{ model: "deepseek-chat" as ModelType },
 		);
 
 		const parsedResponse = this.parsePlanResponse(response.content);
@@ -111,7 +111,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
 			{
-				model: "gpt-4o", // 使用高级模型进行分析
+				model: "deepseek-chat", // 使用高级模型进行分析
 			},
 		);
 
@@ -130,7 +130,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		const response = await this.llmService.chat(
 			[{ role: "user", content: prompt }],
 			{
-				model: "gpt-4o-mini",
+				model: "deepseek-chat",
 			},
 		);
 

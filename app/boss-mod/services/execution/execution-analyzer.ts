@@ -54,7 +54,7 @@ export class ExecutionAnalyzer {
 			// 5. 获取LLM分析结果
 			const response = await this.llmService.chat(
 				[{ role: "user", content: enhancedPrompt }],
-				{ model: "gpt-4o-mini" },
+				{ model: "deepseek-chat" },
 			);
 
 			// 6. 解析和验证计划
@@ -83,7 +83,7 @@ export class ExecutionAnalyzer {
 			// 3. 获取LLM反思结果
 			const response = await this.llmService.chat(
 				[{ role: "user", content: reflectionPrompt }],
-				{ model: "gpt-4o-mini" },
+				{ model: "deepseek-chat" },
 			);
 
 			// 4. 解析反思结果

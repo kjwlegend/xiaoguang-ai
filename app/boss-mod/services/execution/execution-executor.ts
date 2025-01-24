@@ -189,7 +189,7 @@ export class ExecutionExecutor extends EventEmitter {
 			[{ role: "user", content: executionPrompt }],
 			{
 				functions: await this.getToolFunctions(step.tools),
-				model: "gpt-4o-mini",
+				model: "deepseek-chat",
 			},
 		);
 	}
