@@ -23,7 +23,7 @@ function TaskNode({
 	onReject: (id: string) => void;
 }) {
 	return (
-		<Card className="mt-2 p-4">
+		<Card className="ml-6 mt-2 p-4">
 			<div className="space-y-2">
 				<div className="flex items-start justify-between">
 					<div className="space-y-1">

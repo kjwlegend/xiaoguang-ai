@@ -23,7 +23,7 @@ async function retryWithBackoff<T>(
 			if (i === maxRetries - 1) break;
 
 			await new Promise((resolve) => setTimeout(resolve, delay));
-			delay *= 2; // 指数退避
+			delay *= 2;
 		}
 	}
 
@@ -32,14 +32,18 @@ async function retryWithBackoff<T>(
 
 export async function POST(request: Request) {
 	try {
-		const { texts, isBatch = false } = await request.json();
+		const { text, texts, isBatch = false } = await request.json();
 
-		if (!texts) {
-			return NextResponse.json({ error: "No text provided" }, { status: 400 });
+		// 验证输入
+		if (!text && !texts) {
+			return NextResponse.json(
+				{ error: "No text or texts provided" },
+				{ status: 400 },
+			);
 		}
 
 		// 确保输入始终是数组
-		const inputTexts = Array.isArray(texts) ? texts : [texts];
+		const inputTexts = isBatch ? texts : text ? [text] : [];
 
 		// 添加日志以跟踪请求
 		console.log("[Embedding API] Request:", {
@@ -54,9 +58,6 @@ export async function POST(request: Request) {
 					model: "text-embedding-3-small",
 					input: inputTexts,
 				});
-
-				// 添加详细的响应日志
-				console.log("[Embedding API] Raw response:", JSON.stringify(result));
 
 				return result;
 			});
@@ -85,23 +86,23 @@ export async function POST(request: Request) {
 			});
 
 			// 根据请求类型返回适当的响应
-			return NextResponse.json({
-				embeddings: isBatch ? embeddings : embeddings[0],
-			});
+			if (isBatch) {
+				return NextResponse.json({ embeddings });
+			} else {
+				return NextResponse.json({ embedding: embeddings[0] });
+			}
 		} catch (error) {
-			// 记录详细的错误信息
 			console.error("[Embedding API] Processing error:", {
 				error,
 				errorMessage: error instanceof Error ? error.message : "Unknown error",
 				errorStack: error instanceof Error ? error.stack : undefined,
 			});
 
-			throw error; // 重新抛出以便外层catch处理
+			throw error;
 		}
 	} catch (error) {
 		console.error("[Embedding API Error]:", error);
 
-		// 提供更详细的错误信息
 		const errorMessage =
 			error instanceof Error ? error.message : "Unknown error";
 		return NextResponse.json(

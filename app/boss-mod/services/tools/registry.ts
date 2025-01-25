@@ -8,6 +8,8 @@ import {
 } from "./types";
 import { weatherTools } from "./implementations/weather";
 import { fileWriteTool, fileListTool, fileTools } from "./implementations/file";
+import { webTools } from "./implementations/web-tools";
+
 export class ToolRegistryImpl extends EventEmitter implements ToolRegistry {
 	private tools = new Map<string, Tool>();
 	private executionHistory = new Map<
@@ -120,9 +122,10 @@ export class ToolRegistryImpl extends EventEmitter implements ToolRegistry {
 	}
 }
 
-// 导��单例
+// 导出单例
 export const toolRegistry = new ToolRegistryImpl();
 
 // 在适当的位置注册工具
 weatherTools.forEach((tool) => toolRegistry.register(tool));
-fileTools.forEach((tool) => toolRegistry.register(tool));
+// fileTools.forEach((tool) => toolRegistry.register(tool));
+webTools.forEach((tool) => toolRegistry.register(tool));

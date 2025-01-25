@@ -4,7 +4,7 @@ export function ThinkingIndicator() {
 			<div className="h-2 w-2 rounded-full bg-current" />
 			<div className="animation-delay-200 h-2 w-2 rounded-full bg-current" />
 			<div className="animation-delay-400 h-2 w-2 rounded-full bg-current" />
-			<span className="text-sm">思考中...</span>
+			<span className="text-sm">任务计划生成中...</span>
 		</div>
 	);
 }

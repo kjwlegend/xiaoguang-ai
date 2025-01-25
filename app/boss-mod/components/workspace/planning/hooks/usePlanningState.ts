@@ -1,7 +1,9 @@
 // hooks/usePlanningState.ts
-import { useReducer, useCallback } from "react";
+import { useReducer, useCallback, useEffect } from "react";
 import type { TaskNode } from "@/app/boss-mod/services/tasks/types";
 import type { PlanningConstraints } from "../types";
+
+const STORAGE_KEY = "planning_state";
 
 // 会话状态类型
 export interface ThinkingSession {
@@ -17,6 +19,7 @@ export interface ThinkingSession {
 export interface PlanningState {
 	isThinking: boolean;
 	currentPrompt: string;
+	analysisContent: string;
 	lastGoal: string;
 	session: ThinkingSession | null;
 	constraints: PlanningConstraints;
@@ -33,12 +36,17 @@ export type PlanningAction =
 	| { type: "CLEAR_SESSION" }
 	| { type: "SET_GOAL"; goal: string }
 	| { type: "SET_TASK_SUMMARY"; summary: string }
-	| { type: "SET_CONSTRAINTS"; constraints: Partial<PlanningConstraints> };
+	| { type: "SET_CONSTRAINTS"; constraints: Partial<PlanningConstraints> }
+	| { type: "SET_CURRENT_PROMPT"; prompt: string }
+	| { type: "SET_ANALYSIS_CONTENT"; content: string }
+	| { type: "APPEND_ANALYSIS_CONTENT"; content: string }
+	| { type: "SET_IS_THINKING"; isThinking: boolean };
 
 // 初始状态
 const initialState: PlanningState = {
 	isThinking: false,
 	currentPrompt: "",
+	analysisContent: "",
 	lastGoal: "",
 	session: null,
 	constraints: {
@@ -49,6 +57,26 @@ const initialState: PlanningState = {
 		customRequirements: "",
 	},
 };
+
+// 从 localStorage 加载状态
+function loadState(): PlanningState {
+	if (typeof window === "undefined") return initialState;
+
+	const saved = localStorage.getItem(STORAGE_KEY);
+	if (!saved) return initialState;
+
+	try {
+		return JSON.parse(saved);
+	} catch {
+		return initialState;
+	}
+}
+
+// 保存状态到 localStorage
+function saveState(state: PlanningState) {
+	if (typeof window === "undefined") return;
+	localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
 
 // 状态reducer
 function planningReducer(
@@ -164,6 +192,30 @@ function planningReducer(
 				},
 			};
 
+		case "SET_CURRENT_PROMPT":
+			return {
+				...state,
+				currentPrompt: action.prompt,
+			};
+
+		case "SET_ANALYSIS_CONTENT":
+			return {
+				...state,
+				analysisContent: action.content,
+			};
+
+		case "APPEND_ANALYSIS_CONTENT":
+			return {
+				...state,
+				analysisContent: state.analysisContent + action.content,
+			};
+
+		case "SET_IS_THINKING":
+			return {
+				...state,
+				isThinking: action.isThinking,
+			};
+
 		default:
 			return state;
 	}
@@ -171,7 +223,12 @@ function planningReducer(
 
 // Hook
 export function usePlanningState() {
-	const [state, dispatch] = useReducer(planningReducer, initialState);
+	const [state, dispatch] = useReducer(planningReducer, null, loadState);
+
+	// 当状态改变时保存
+	useEffect(() => {
+		saveState(state);
+	}, [state]);
 
 	// 封装常用的dispatch操作
 	const actions = {
@@ -213,6 +270,22 @@ export function usePlanningState() {
 
 		setConstraints: useCallback((constraints: Partial<PlanningConstraints>) => {
 			dispatch({ type: "SET_CONSTRAINTS", constraints });
+		}, []),
+
+		setCurrentPrompt: useCallback((prompt: string) => {
+			dispatch({ type: "SET_CURRENT_PROMPT", prompt });
+		}, []),
+
+		setAnalysisContent: useCallback((content: string) => {
+			dispatch({ type: "SET_ANALYSIS_CONTENT", content });
+		}, []),
+
+		appendAnalysisContent: useCallback((content: string) => {
+			dispatch({ type: "APPEND_ANALYSIS_CONTENT", content });
+		}, []),
+
+		setIsThinking: useCallback((isThinking: boolean) => {
+			dispatch({ type: "SET_IS_THINKING", isThinking });
 		}, []),
 	};
 

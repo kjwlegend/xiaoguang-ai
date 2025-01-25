@@ -3,29 +3,24 @@ import { useToast } from "@/hooks/use-toast";
 import { useWorkspace } from "@/app/boss-mod/contexts/workspace";
 import { useServices } from "@/app/boss-mod/contexts/service-context";
 import type { TaskNode } from "@/app/boss-mod/services/tasks/types";
-import type { PlanningState } from "./usePlanningState";
+import type { PlanningState, usePlanningState } from "./usePlanningState";
 import type { PlanningConstraints } from "../types";
 
-interface UsePlanningSessionProps {
+interface UsePlanningSessionOptions {
 	state: PlanningState;
-	actions: {
-		startThinking: (prompt: string) => void;
-		stopThinking: () => void;
-		pauseThinking: () => void;
-		resumeThinking: () => void;
-		updateSession: (session: any) => void;
-		updateThoughts: (thoughts: TaskNode[]) => void;
-		clearSession: () => void;
-		setGoal: (goal: string) => void;
-		setTaskSummary: (summary: string) => void;
-		setConstraints: (constraints: Partial<PlanningConstraints>) => void;
-	};
+	actions: ReturnType<typeof usePlanningState>["actions"];
+	onAnalysisChunk?: (chunk: string) => void;
+	onAnalysisStart?: () => void;
+	onAnalysisEnd?: () => void;
 }
 
 export function usePlanningSession({
 	state,
 	actions,
-}: UsePlanningSessionProps) {
+	onAnalysisChunk,
+	onAnalysisStart,
+	onAnalysisEnd,
+}: UsePlanningSessionOptions) {
 	const { toast } = useToast();
 	const { state: workspaceState, updateState } = useWorkspace();
 	const { services, isReady } = useServices();
@@ -44,6 +39,8 @@ export function usePlanningSession({
 
 			try {
 				actions.startThinking(goal);
+				onAnalysisStart?.();
+
 				// 初始化新的会话
 				const newSession = {
 					id: `session-${Date.now()}`,
@@ -58,19 +55,23 @@ export function usePlanningSession({
 				// 清理现有计划
 				planningService.clear();
 
-				// 创建新的计划
-				const plan = await planningService.createPlan({
-					projectId: workspaceState.projectId,
-					goal,
-					model: "gpt-4o",
-					constraints: {
-						background: state.constraints.background,
-						audience: state.constraints.audience,
-						language: state.constraints.language,
-						style: state.constraints.style,
-						customRequirements: state.constraints.customRequirements,
+				// 创建新的计划，传入分析回调
+				const plan = await planningService.createPlan(
+					{
+						projectId: workspaceState.projectId,
+						goal,
+						constraints: {
+							background: state.constraints.background,
+							audience: state.constraints.audience,
+							language: state.constraints.language,
+							style: state.constraints.style,
+							customRequirements: state.constraints.customRequirements,
+						},
 					},
-				});
+					onAnalysisChunk,
+				);
+
+				onAnalysisEnd?.();
 
 				// 更新工作区状态
 				await updateState({
@@ -79,6 +80,7 @@ export function usePlanningSession({
 					constraints: state.constraints,
 					currentPlan: plan,
 				});
+				actions.stopThinking();
 			} catch (error) {
 				console.error("[PlanningSession] Failed to start session:", error);
 				toast({
@@ -87,6 +89,7 @@ export function usePlanningSession({
 					variant: "destructive",
 				});
 				actions.stopThinking();
+				onAnalysisEnd?.();
 			}
 		},
 		[
@@ -97,6 +100,9 @@ export function usePlanningSession({
 			updateState,
 			toast,
 			state.constraints,
+			onAnalysisChunk,
+			onAnalysisStart,
+			onAnalysisEnd,
 		],
 	);
 

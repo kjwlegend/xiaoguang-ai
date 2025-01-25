@@ -13,7 +13,6 @@ import { ModelPreference } from "../../service-manager";
 import { ServiceManager } from "../../service-manager";
 export interface IPlanGenerator {
 	generatePlan(context: PlanningContext): Promise<PlanningResult>;
-	refinePlan(plan: PlanningResult): Promise<PlanningResult>;
 }
 
 export class PlanGenerator extends EventEmitter implements IPlanGenerator {
@@ -69,177 +68,135 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		}
 	}
 
-	async refinePlan(plan: PlanningResult): Promise<PlanningResult> {
-		try {
-			// 分析当前计划
-			const analysis = await this.analyzePlan(plan);
-
-			// 根据分析结果优化计划
-			const refinedPlan = await this.optimizePlan(plan, analysis);
-
-			// 验证优化后的计划
-			validatePlanningResult(refinedPlan);
-
-			return refinedPlan;
-		} catch (error) {
-			throw new PlanGenerationError(
-				"Failed to refine plan",
-				error instanceof Error ? error : undefined,
-			);
-		}
-	}
-
-	private async generateInitialPlan(
+	async generateInitialPlan(
 		context: PlanningContext,
+		onAnalysisChunk?: (chunk: string) => void,
 	): Promise<PlanningResult> {
-		// 构建 LLM 提示
-		const prompt = this.buildGenerationPrompt(context);
+		// 第一步：获取分析结果（普通文本格式）
+		const analysisPrompt = this.buildAnalysisPrompt(context);
+		let analysis = "";
+		for await (const chunk of this.llmService.stream(
+			[{ role: "user", content: analysisPrompt }],
+			{ model: this.planningModel },
+		)) {
+			analysis += chunk.content;
+			onAnalysisChunk?.(chunk.content);
+		}
 
-		// 调用 LLM 生成计划
-		const response = await this.llmService.chat(
-			[{ role: "user", content: prompt }],
+		console.log("Final analysis:", analysis);
+
+		// 第二步：基于分析生成具体任务
+		const taskGenerationPrompt = this.buildTaskGenerationPrompt(
+			context,
+			analysis,
+		);
+		const taskResponse = await this.llmService.chat(
+			[{ role: "user", content: taskGenerationPrompt }],
 			{ model: this.planningModel },
 		);
 
-		const parsedResponse = this.parsePlanResponse(response.content);
+		const tasks = this.parsePlanResponse(taskResponse.content);
 
-		// console.log("parsedResponse", parsedResponse);
-		// 解析响应
-		return parsedResponse;
+		// 合并结果
+		return tasks;
 	}
 
-	private async analyzePlan(plan: PlanningResult): Promise<any> {
-		// 构建分析提示
-		const prompt = this.buildAnalysisPrompt(plan);
-
-		// 调用 LLM 分析计划
-		const response = await this.llmService.chat(
-			[{ role: "user", content: prompt }],
-			{
-				model: this.planningModel,
-			},
-		);
-
-		// 解析分析结果
-		return this.parseAnalysisResponse(response.content);
-	}
-
-	private async optimizePlan(
-		plan: PlanningResult,
-		context: PlanningContext | any,
-	): Promise<PlanningResult> {
-		// 构建优化提示
-		const prompt = this.buildOptimizationPrompt(plan, context);
-
-		// 调用 LLM 优化计划
-		const response = await this.llmService.chat(
-			[{ role: "user", content: prompt }],
-			{
-				model: this.planningModel,
-			},
-		);
-
-		// 解析优化结果
-		return this.parsePlanResponse(response.content);
-	}
-
-	private buildGenerationPrompt(context: PlanningContext): string {
+	private buildAnalysisPrompt(context: PlanningContext): string {
 		return `
-      Goal: ${context.goal}
-      ${context.constraints ? `Constraints: ${JSON.stringify(context.constraints, null, 2)}` : ""}
-      
-      Generate a high-level strategic plan to achieve this goal. The plan should:
-      1. Break down the goal into major logical phases or domains
-      2. Define core tasks that represent significant milestones
-      3. Keep dependencies flexible and minimal
-      4. Consider the given constraints
+        Goal: ${context.goal}
+        ${context.constraints ? `Constraints: ${JSON.stringify(context.constraints, null, 2)}` : ""}
+        
+        Let's approach this step-by-step:
 
-      Important Planning Guidelines:
-      1. Focus on major milestones rather than detailed steps
-      2. Group related work into cohesive units
-      3. Maintain loose coupling between tasks
-      4. Each task should represent a meaningful unit of work (2-3 days)
-      5. Avoid over-specifying dependencies - only include critical path dependencies
-      
-      Task Organization Rules:
-      1. Prefer 3-7 tasks per group
-      2. Group tasks by domain or phase, not by timeline
-      3. Tasks within a group can be executed with some flexibility
-      4. Dependencies should only be specified for truly blocking relationships
+        1. Intent Analysis
+        - What is the underlying motivation behind this goal?
+        - What are the unstated needs or expectations?
+        - What broader outcomes might the user be seeking?
+        - Are there any implicit quality or performance requirements?
 
-      Formatting Rules:
-      1. Task IDs: Start from 01, increment sequentially
-      2. Group IDs: Start from 01, increment sequentially
-      3. Task Summary: Concise, under 10 words, suitable as filename (no spaces)
-      4. Task Status: Always set as "created"
-      
-      Task Description Guidelines:
-      1. Focus on "what" needs to be done, not "how"
-      2. Include success criteria
-      3. Keep descriptions high-level but clear
-      4. Avoid implementation details
+        2. Initial Understanding
+        - What is the core problem we're trying to solve?
+        - What would success look like?
+        - How does this align with the identified intent?
 
-      Respond in the following JSON format:
-      {
-        "taskGroups": [
-          {
-            "id": "string",
-            "title": "string",
-            "tasks": [
-              {
-                "id": "string",
-                "title": "string",
-                "description": "string",
-                "type": "task",
-                "status": "created",
-                "dependencies": ["string"],
-                "metadata": {}
-              }
-            ]
-          }
-        ],
-        "taskSummary": "string"
-      }
+        3. Key Components
+        - What are the main parts or areas of work?
+        - How do these parts connect with each other?
+        - Which components are most critical to the user's intent?
 
-      Remember: The goal is to create a robust, flexible plan that can adapt to changes and challenges during execution.
-      Each task will be further broken down during execution phase.
+        4. Challenges and Solutions
+        - What are the main challenges we might face?
+        - How can we address these challenges?
+        - What hidden complexities might emerge?
+
+        5. Implementation Strategy
+        - What's the most logical order of work?
+        - Where can we work in parallel?
+        - What are the critical dependencies?
+        - How can we best deliver value aligned with the user's intent?
+
+        6. Success Criteria
+        - How will we measure progress?
+        - What are the key milestones?
+        - How will we know we've met both explicit and implicit requirements?
+
+        Think through each step carefully and explain your reasoning. Focus on practical insights that will help in creating actionable tasks while ensuring alignment with deeper user needs.
+        
+        Respond in clear, natural language with your analysis of each point above, output language should match the language in constraints.
     `;
 	}
 
-	private buildAnalysisPrompt(plan: PlanningResult): string {
-		return `
-      Analyze the following plan for potential issues:
-      ${JSON.stringify(plan, null, 2)}
-      
-      Consider:
-      1. Task dependencies completeness
-      2. Task ordering logic
-      3. Resource allocation
-      4. Potential bottlenecks
-      5. Risk factors
-      
-      Provide analysis in JSON format.
-    `;
-	}
-
-	private buildOptimizationPrompt(
-		plan: PlanningResult,
-		context: PlanningContext | any,
+	private buildTaskGenerationPrompt(
+		context: PlanningContext,
+		analysis: string,
 	): string {
 		return `
-      Optimize the following plan:
-      ${JSON.stringify(plan, null, 2)}
-      
-      Context:
-      ${JSON.stringify(context, null, 2)}
-      
-      Optimize for:
-      1. Efficiency
-      2. Resource utilization
-      3. Risk mitigation
-      4. Parallel execution opportunities
-      
-      Respond with the optimized plan in the same JSON format.
+        Goal: ${context.goal}
+        ${context.constraints ? `Constraints: ${JSON.stringify(context.constraints, null, 2)}` : ""}
+        
+        Previous Analysis:
+        ${analysis}
+
+        Based on the above analysis, please generate a concrete task plan. 
+        Ensure the plan reflects the insights from the analysis, particularly:
+        - The identified domains and their relationships
+        - Risk mitigation strategies
+        - Critical path considerations
+        - Organizational structure recommendations
+
+        Task Organization Rules:
+        1. Prefer 5 tasks per group
+        2. Group tasks by domain or phase
+        3. Tasks within a group can be executed with some flexibility
+        4. Dependencies should only be specified for truly blocking relationships
+
+        Formatting Rules:
+        1. Task IDs: Start from 01, increment sequentially
+        2. Group IDs: Start from 01, increment sequentially
+        3. Task Summary: Concise, under 10 words, suitable as filename
+        4. Task Status: Always set as "created"
+
+        Respond in the following JSON format:
+        {
+            "taskGroups": [
+                {
+                    "id": "string",
+                    "title": "string",
+                    "tasks": [
+                        {
+                            "id": "string",
+                            "title": "string",
+                            "description": "string",
+                            "type": "task",
+                            "status": "created",
+                            "dependencies": ["string"],
+                            "metadata": {}
+                        }
+                    ]
+                }
+            ],
+            "taskSummary": "string"
+        }
     `;
 	}
 
@@ -262,18 +219,6 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
 		} catch (error) {
 			throw new PlanGenerationError(
 				"Failed to parse LLM response",
-				error instanceof Error ? error : undefined,
-			);
-		}
-	}
-
-	private parseAnalysisResponse(content: string): any {
-		try {
-			const jsonContent = this.extractJsonFromLLMResponse(content);
-			return JSON.parse(jsonContent);
-		} catch (error) {
-			throw new PlanGenerationError(
-				"Failed to parse analysis response",
 				error instanceof Error ? error : undefined,
 			);
 		}

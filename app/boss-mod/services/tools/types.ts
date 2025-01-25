@@ -11,6 +11,10 @@ export interface ToolParameter {
 	type: string;
 	description: string;
 	enum?: string[];
+	items?: {
+		type: string;
+		enum?: string[];
+	};
 	properties?: Record<string, ToolParameter>;
 }
 

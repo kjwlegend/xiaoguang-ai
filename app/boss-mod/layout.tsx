@@ -11,6 +11,7 @@ import { OutputFilesPanel } from "./components/output/OutputFilesPanel";
 import { WorkspaceProvider } from "./contexts/workspace";
 import { ServicesProvider } from "./contexts/service-context";
 import { WorkspaceActionsHandler } from "./contexts/WorkspaceActionsHandler";
+import { WelcomeDialog } from "./components/welcome-dialog";
 
 interface BossModLayoutProps {
 	children: React.ReactNode;
@@ -21,6 +22,7 @@ export default function BossModLayout({ children }: BossModLayoutProps) {
 		<ServicesProvider>
 			<WorkspaceProvider>
 				<WorkspaceActionsHandler />
+				<WelcomeDialog />
 				<div className="h-screen">
 					<ResizablePanelGroup
 						direction="horizontal"

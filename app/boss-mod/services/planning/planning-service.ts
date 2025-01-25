@@ -41,7 +41,10 @@ export class PlanningService extends EventEmitter implements IPlanningService {
 		this.setupEventForwarding();
 	}
 
-	async createPlan(context: PlanningContext): Promise<PlanningResult> {
+	async createPlan(
+		context: PlanningContext,
+		onAnalysisChunk?: (chunk: string) => void,
+	): Promise<PlanningResult> {
 		try {
 			// 更新状态
 			this.stateManager.updateState({
@@ -49,7 +52,10 @@ export class PlanningService extends EventEmitter implements IPlanningService {
 			});
 
 			// 生成计划
-			const plan = await this.planGenerator.generatePlan(context);
+			const plan = await this.planGenerator.generateInitialPlan(
+				context,
+				onAnalysisChunk,
+			);
 			const taskCount = this.planGenerator.countTasks(plan);
 
 			// 注册任务

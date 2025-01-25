@@ -1,5 +1,5 @@
 import type { BaseTask, TaskMetadata, TaskStatus } from "../tasks/types";
-import type { ModelType } from "../../components/agent-control/AgentControlPanel";
+import type { ModelType } from "@/app/services/llm/types";
 import type { MetaData } from "../../types";
 
 // Planning 相关类型
@@ -13,7 +13,7 @@ export interface PlanningTask extends BaseTask {
 export interface PlanningContext {
 	goal: string;
 	projectId: string;
-	model: ModelType;
+	analysis?: string;
 	constraints?: {
 		background?: string;
 		audience?: string;

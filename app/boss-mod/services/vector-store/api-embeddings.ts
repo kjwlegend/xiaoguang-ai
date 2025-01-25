@@ -1,19 +1,50 @@
 import { EmbeddingService } from "./types";
+import { RecursiveCharacterTextSplitter } from "langchain/text_splitter";
 
 export class APIEmbeddingService implements EmbeddingService {
 	private apiUrl: string;
 	private cache: Map<string, number[]>;
+	private readonly textSplitter: RecursiveCharacterTextSplitter;
 
 	constructor() {
 		this.apiUrl = "/api/embedding";
 		this.cache = new Map();
+		this.textSplitter = new RecursiveCharacterTextSplitter({
+			chunkSize: 500,
+			chunkOverlap: 50,
+			separators: ["\n\n", "\n", " ", ""], // 按照段落、行、空格、字符分割
+		});
 	}
 
 	async embedText(text: string): Promise<number[]> {
-		if (!text) {
-			throw new Error("Empty text provided for embedding");
-		}
+		try {
+			// 分割文本
+			const chunks = await this.textSplitter.splitText(text);
 
+			// 对每个chunk进行embedding
+			const embeddings = await Promise.all(
+				chunks.map((chunk) => this.getEmbedding(chunk)),
+			);
+
+			// 如果有多个embedding，计算平均值
+			if (embeddings.length > 1) {
+				const avgEmbedding = new Array(embeddings[0].length).fill(0);
+				for (const embedding of embeddings) {
+					for (let i = 0; i < embedding.length; i++) {
+						avgEmbedding[i] += embedding[i];
+					}
+				}
+				return avgEmbedding.map((val) => val / embeddings.length);
+			}
+
+			return embeddings[0];
+		} catch (error) {
+			console.error("[Embedding] Error:", error);
+			throw error;
+		}
+	}
+
+	private async getEmbedding(text: string): Promise<number[]> {
 		const cacheKey = this.generateCacheKey(text);
 		if (this.cache.has(cacheKey)) {
 			return this.cache.get(cacheKey)!;
@@ -41,7 +72,7 @@ export class APIEmbeddingService implements EmbeddingService {
 				headers: {
 					"Content-Type": "application/json",
 				},
-				body: JSON.stringify({ texts: text, isBatch: false }),
+				body: JSON.stringify({ text }),
 			});
 
 			const data = await response.json();
@@ -59,21 +90,11 @@ export class APIEmbeddingService implements EmbeddingService {
 				);
 			}
 
-			if (!data.embeddings) {
-				throw new Error("Missing embeddings in response");
+			if (!data.embedding) {
+				throw new Error("Missing embedding in response");
 			}
 
-			// 验证嵌入向量的格式
-			if (!Array.isArray(data.embeddings)) {
-				throw new Error("Invalid embedding format: expected array");
-			}
-
-			// 对于非批量请求，我们期望得到一个数字数组
-			if (Array.isArray(data.embeddings[0])) {
-				throw new Error("Invalid embedding format: expected single vector");
-			}
-
-			return data.embeddings;
+			return data.embedding;
 		} catch (error) {
 			console.error("[APIEmbeddingService] embedText error:", {
 				error,
