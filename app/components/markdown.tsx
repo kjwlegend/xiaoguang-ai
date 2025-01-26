@@ -23,7 +23,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import LoadingIcon from "@/app/icons/three-dots.svg";
-import React from "react";
+import React, { ComponentPropsWithoutRef } from "react";
 
 interface MarkdownConfig {
 	// 主题配置
@@ -301,7 +301,7 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 					}: {
 						inline?: boolean;
 						className?: string;
-						children: React.ReactNode;
+						children?: React.ReactNode;
 					}) => {
 						// 提取语言标识
 						const match = /language-(\w+)/.exec(className || "");

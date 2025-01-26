@@ -165,7 +165,7 @@ export class PlanGenerator extends EventEmitter implements IPlanGenerator {
         - Organizational structure recommendations
 
         Task Organization Rules:
-        1. Prefer 5 tasks per group
+        1. Prefer 1-3 tasks per group
         2. Group tasks by domain or phase
         3. Tasks within a group can be executed with some flexibility
         4. Dependencies should only be specified for truly blocking relationships

@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { login, logout } from "../services/api/auth";
-import { getUserInfo } from "../api/backend/user";
 
 import { User } from "./user";
 import { getUser } from "../services/api/user";

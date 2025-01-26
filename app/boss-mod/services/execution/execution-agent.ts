@@ -7,6 +7,7 @@ import {
 	type ExecutionEventListener,
 	type ExecutionEventEmitter,
 	ExecutionTask,
+	ExecutionStep,
 } from "./types";
 
 import { TaskStatus } from "../tasks/types";
@@ -28,7 +29,6 @@ export class ExecutionAgent
 	extends EventEmitter
 	implements ExecutionEventEmitter
 {
-	private context: ExecutionContext | null = null;
 	private contextManager: ExecutionContextManager;
 	private analyzer: ExecutionAnalyzer;
 	private executor: ExecutionExecutor;
@@ -46,7 +46,11 @@ export class ExecutionAgent
 		super();
 		this.toolExecutor = toolExecutor;
 		this.contextManager = new ExecutionContextManager();
-		this.analyzer = new ExecutionAnalyzer(llmService, memoryService);
+		this.analyzer = new ExecutionAnalyzer(
+			llmService,
+			memoryService,
+			this.contextManager,
+		);
 		this.memoryManager = new ExecutionMemoryManager(
 			memoryService,
 			modelPreference,
@@ -56,24 +60,24 @@ export class ExecutionAgent
 			llmService,
 			this.toolExecutor,
 			this.memoryManager,
+			this.contextManager,
 		);
 	}
 
 	public async initialize(): Promise<void> {
 		console.log("[ExecutionAgent] Initializing...");
-		this.context = null;
 		await this.executor.initialize();
 		await this.contextManager.initialize();
-
 		this.setupEventListeners();
 		this.emit("initialized");
 	}
 
 	private setupEventListeners(): void {
 		// 监听任务状态变化
-		this.taskManager.on("task:updated", (task) => {
-			if (this.context?.tasks.current.id === task.id) {
-				this.handleTaskUpdate(task);
+		this.taskManager.on("task:updated", async (task) => {
+			const context = await this.contextManager.getContext();
+			if (context?.tasks.current.id === task.id) {
+				await this.handleTaskUpdate(task);
 			}
 		});
 
@@ -92,37 +96,40 @@ export class ExecutionAgent
 	}
 
 	private async handleTaskUpdate(task: Task): Promise<void> {
-		if (!this.context) return;
+		const context = await this.contextManager.getContext();
+		if (!context) return;
 
 		console.log("[ExecutionAgent] Handling task update:", task.id);
-		this.context.tasks.current = task;
+		context.tasks.current = task;
 
 		// 只处理来自内部执行的状态更新，避免重复触发
-		if (!this.context.isExecuting) return;
+		if (!context.isExecuting) return;
 
 		// 根据任务状态更新执行上下文
 		switch (task.status as TaskStatus) {
 			case "failed":
-				this.context.state.status = "failed";
-				this.context.isExecuting = false; // 标记执行结束
+				context.state.status = "failed";
+				context.isExecuting = false; // 标记执行结束
+				await this.contextManager.updateContext(context.state);
 				this.emit("execution:failed", {
 					taskId: task.id,
 					error: new Error("Task execution failed"),
 					metadata: {
 						timestamp: Date.now(),
-						context: this.context.state,
+						context: context.state,
 					},
 				});
 				break;
 
 			case "completed":
-				this.context.state.status = "completed";
-				this.context.isExecuting = false; // 标记执行结束
+				context.state.status = "completed";
+				context.isExecuting = false; // 标记执行结束
+				await this.contextManager.updateContext(context.state);
 				this.emit("execution:completed", {
 					taskId: task.id,
 					metadata: {
-						duration: Date.now() - this.context.state.startTime!,
-						results: this.context.state.taskExecutions[task.id].results,
+						duration: Date.now() - context.state.startTime!,
+						results: context.state.taskExecutions[task.id].results,
 					},
 				});
 				break;
@@ -131,7 +138,6 @@ export class ExecutionAgent
 
 	async execute(task: Task): Promise<ExecutionResult> {
 		try {
-			// 添加更详细的日志
 			console.log("[ExecutionAgent] Starting execution for task:", task.id);
 
 			this.emit("execution:started", {
@@ -143,28 +149,31 @@ export class ExecutionAgent
 				},
 			});
 
-			// 添加上下文初始化日志
-			console.log("[ExecutionAgent] Initializing/updating context");
-			if (!this.context) {
-				this.context = await this.contextManager.initialize();
+			const context = await this.contextManager.getContext();
+			if (!context) {
+				throw new Error("Context not initialized");
 			}
 
-			// 更新当前任务和历史
-			this.context.tasks.current = task as ExecutionTask;
-			if (!this.context.tasks.history.find((t) => t.id === task.id)) {
-				this.context.tasks.history.push(task as ExecutionTask);
-			}
+			// 使用 updateTasks 方法更新当前任务和历史
+			await this.contextManager.updateTasks({
+				current: task as ExecutionTask,
+				history: !context.tasks.history.find((t) => t.id === task.id)
+					? [...context.tasks.history, task as ExecutionTask]
+					: context.tasks.history,
+			});
 
-			// 初始化任务执行状态
-			if (!this.context.state.taskExecutions[task.id]) {
-				this.context.state.taskExecutions[task.id] = {
+			// 使用 updateTaskExecution 方法初始化任务执行状态
+			if (!context.state.taskExecutions[task.id]) {
+				await this.contextManager.updateTaskExecution(task.id, {
 					steps: {
 						completed: [],
 						pending: [],
 					},
 					results: {},
-				};
+				});
 			}
+
+			await this.contextManager.updateContext(context.state);
 
 			// 在每个主要步骤添加错误处理和日志
 			try {
@@ -174,29 +183,28 @@ export class ExecutionAgent
 				const analysis = await this.analyzer.analyze(
 					task,
 					availableTools,
-					this.context,
+					context,
 				);
 				console.log("[ExecutionAgent] Task analysis completed:", analysis);
 
 				// 更新任务执行状态中的待执行步骤
-				this.context.state.taskExecutions[task.id].steps.pending =
-					analysis.plan;
+				context.state.taskExecutions[task.id].steps.pending = analysis.plan;
 
-				console.log("context state", this.context);
+				console.log("context state", context);
 				// 3. 执行步骤
 				const results = await this.executor.executeSteps(
 					analysis.plan,
-					this.context,
+					context,
 				);
 
 				// 4. 反思和总结
 				const reflection = await this.analyzer.reflect(task, results);
 
 				// 5. 存储反思记忆
-				await this.memoryManager.storeExecutionMemory(reflection, this.context);
+				await this.memoryManager.storeExecutionMemory(reflection, context);
 
 				// 6. 生成最终输出
-				const taskExecution = this.context.state.taskExecutions[task.id];
+				const taskExecution = context.state.taskExecutions[task.id];
 
 				const result: ExecutionResult = {
 					success: reflection.success,
@@ -206,7 +214,7 @@ export class ExecutionAgent
 				};
 
 				await this.outputManager.generateFinalOutput(
-					this.context.goal,
+					context.goal,
 					task,
 					result,
 					reflection,
@@ -215,7 +223,7 @@ export class ExecutionAgent
 				this.emit("execution:completed", {
 					taskId: task.id,
 					metadata: {
-						duration: Date.now() - this.context.state.startTime!,
+						duration: Date.now() - context.state.startTime!,
 						result: result,
 						reflection: reflection,
 					},
@@ -227,30 +235,31 @@ export class ExecutionAgent
 					step: "analysis/execution",
 					error: stepError,
 					taskId: task.id,
-					context: this.context?.state,
+					context: context?.state,
 				});
 				throw stepError;
 			}
 		} catch (error) {
-			// 增强错误日志
+			const context = await this.contextManager.getContext();
 			console.error("[ExecutionAgent] Execution failed:", {
 				error,
 				errorStack: error instanceof Error ? error.stack : undefined,
 				taskId: task.id,
-				contextState: this.context?.state,
+				contextState: context?.state,
 			});
 
-			if (this.context) {
-				this.context.state.status = "failed";
-				if (this.context.state.taskExecutions[task.id]) {
-					this.context.state.taskExecutions[task.id].error = error as Error;
+			if (context) {
+				context.state.status = "failed";
+				if (context.state.taskExecutions[task.id]) {
+					context.state.taskExecutions[task.id].error = error as Error;
 				}
+				await this.contextManager.updateContext(context.state);
 
 				this.emit("execution:failed", {
 					taskId: task.id,
 					error: error as Error,
 					metadata: {
-						duration: Date.now() - this.context.state.startTime!,
+						duration: Date.now() - context.state.startTime!,
 						lastError: error instanceof Error ? error.message : String(error),
 						errorStack: error instanceof Error ? error.stack : undefined,
 					},
@@ -280,21 +289,33 @@ export class ExecutionAgent
 	}
 
 	// Public control methods
-	pause(reason?: string): void {
-		if (this.context?.state.status === "executing") {
-			this.context.state.status = "paused";
+	async pause(reason?: string): Promise<void> {
+		const context = await this.contextManager.getContext();
+		if (context?.state.status === "executing") {
+			context.state.status = "paused";
+			await this.contextManager.updateContext(context.state);
 			this.emit("execution:paused", { reason });
 		}
 	}
 
-	resume(): void {
-		if (this.context?.state.status === "paused") {
-			this.context.state.status = "executing";
+	async resume(): Promise<void> {
+		const context = await this.contextManager.getContext();
+		if (context?.state.status === "paused") {
+			context.state.status = "executing";
+			await this.contextManager.updateContext(context.state);
 			this.emit("execution:started");
 		}
 	}
+	async getStatus(): Promise<ExecutionContext | null> {
+		return this.contextManager.getContext();
+	}
 
-	getStatus(): ExecutionContext | null {
-		return this.context;
+	async retryStep(step: ExecutionStep): Promise<void> {
+		const context = await this.contextManager.getContext();
+		console.log("retry context", context);
+		if (!context) {
+			throw new Error("Cannot retry step: No execution context");
+		}
+		await this.executor.retryStep(step, context);
 	}
 }

@@ -16,8 +16,9 @@ import type { ModelType } from "@/app/services/llm/types";
 const MODEL_OPTIONS = [
 	{ value: "gpt-4o" as ModelType, label: "GPT-4o" },
 	{ value: "gpt-4o-mini" as ModelType, label: "GPT-4o-mini" },
-	{ value: "doubao-pro-32k" as ModelType, label: "豆包" },
+	{ value: "doubao-pro-32k" as ModelType, label: "豆包Pro-32k" },
 	{ value: "deepseek-chat" as ModelType, label: "DeepSeek" },
+	{ value: "deepseek-reasoner" as ModelType, label: "DeepSeek-R1" },
 ] as const;
 
 export function ModelSelector() {

@@ -4,6 +4,7 @@ export type ModelType =
 	| "claude-2"
 	| "claude-instant"
 	| "deepseek-chat"
+	| "deepseek-reasoner"
 	| "doubao-32k-pro";
 
 export interface Message {

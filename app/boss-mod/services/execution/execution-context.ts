@@ -4,6 +4,7 @@ import { TaskStatus } from "../tasks/types";
 import { Tool } from "../tools/types";
 import { TaskMemory } from "../memory/types";
 import { workspaceManager } from "../workspace/manager";
+import { storage } from "../storage/indexed-db";
 
 interface ContextSnapshot {
 	timestamp: number;
@@ -20,37 +21,72 @@ export class ExecutionContextManager extends EventEmitter {
 		super();
 	}
 
+	private async persistContext(context: ExecutionContext): Promise<void> {
+		try {
+			const contextKey = `context`;
+			await storage.setState(contextKey, context);
+		} catch (error) {
+			console.error(
+				"[ExecutionContextManager] Failed to persist context:",
+				error,
+			);
+			this.emit("context:persistFailed", { error });
+		}
+	}
+
+	private async loadPersistedContext(): Promise<ExecutionContext | null> {
+		try {
+			const contextKey = `context`;
+			const persisted = await storage.getState<ExecutionContext>(contextKey);
+			return persisted;
+		} catch (error) {
+			console.error("[ExecutionContextManager] Failed to load context:", error);
+			this.emit("context:loadFailed", { error });
+			return null;
+		}
+	}
+
 	async initialize(): Promise<ExecutionContext> {
 		const workspace = await workspaceManager.getState();
 
+		// 尝试加载持久化的上下文
+		const persistedContext = await this.loadPersistedContext();
+
+		if (persistedContext) {
+			this.context = persistedContext;
+			this.emit("context:loaded", this.context);
+			return this.context;
+		}
+
+		// 如果没有持久化的上下文,创建新的
 		this.context = {
 			goal: workspace.goal,
 			projectId: workspace.projectId,
 			taskSummary: workspace.taskSummary,
 			constraints: workspace.constraints,
-
 			isExecuting: false,
-
 			tasks: {
 				current: {} as ExecutionTask,
 				history: [],
 			},
-
 			state: {
 				status: "pending",
 				startTime: Date.now(),
 				taskExecutions: {},
 			},
-
 			tools: {},
 			memory: [],
 		};
 
+		// 持久化新创建的上下文
+		await this.persistContext(this.context);
 		this.emit("context:initialized", this.context);
 		return this.context;
 	}
 
-	updateContext(updates: Partial<ExecutionContext["state"]>): void {
+	async updateContext(
+		updates: Partial<ExecutionContext["state"]>,
+	): Promise<void> {
 		if (!this.context) {
 			throw new Error("Context not initialized");
 		}
@@ -58,10 +94,63 @@ export class ExecutionContextManager extends EventEmitter {
 		const previousState = { ...this.context.state };
 		this.context.state = { ...this.context.state, ...updates };
 
+		// 持久化更新后的状态
+		await this.persistContext(this.context);
+
 		this.emit("context:stateChanged", {
 			previous: previousState,
 			current: this.context.state,
 		});
+	}
+
+	// 添加新方法用于更新特定部分的上下文
+	async updateTaskExecution(taskId: string, updates: any): Promise<void> {
+		if (!this.context) {
+			throw new Error("Context not initialized");
+		}
+
+		this.context.state.taskExecutions[taskId] = {
+			...this.context.state.taskExecutions[taskId],
+			...updates,
+		};
+
+		await this.persistContext(this.context);
+	}
+
+	async updateTasks(updates: any): Promise<void> {
+		if (!this.context) {
+			throw new Error("Context not initialized");
+		}
+
+		this.context.tasks = { ...this.context.tasks, ...updates };
+		await this.persistContext(this.context);
+	}
+
+	async updateStepResult(
+		taskId: string,
+		stepId: string,
+		result: any,
+	): Promise<void> {
+		if (!this.context) {
+			throw new Error("Context not initialized");
+		}
+
+		this.context.state.taskExecutions[taskId].results[stepId] = result;
+		await this.persistContext(this.context);
+	}
+
+	async addStepToCompleted(taskId: string, step: ExecutionStep): Promise<void> {
+		if (!this.context) {
+			throw new Error("Context not initialized");
+		}
+
+		const taskExecution = this.context.state.taskExecutions[taskId];
+		taskExecution.steps.completed.push(step);
+		taskExecution.steps.pending = taskExecution.steps.pending.filter(
+			(s) => s.id !== step.id,
+		);
+
+		await this.persistContext(this.context);
 	}
 
 	addTools(tools: Record<string, Tool>): void {
@@ -117,7 +206,7 @@ export class ExecutionContextManager extends EventEmitter {
 		});
 	}
 
-	getContext(): ExecutionContext | null {
+	async getContext(): Promise<ExecutionContext | null> {
 		return this.context;
 	}
 
@@ -129,7 +218,12 @@ export class ExecutionContextManager extends EventEmitter {
 		return this.context?.memory || [];
 	}
 
-	reset(): void {
+	async reset(): Promise<void> {
+		if (this.context) {
+			const contextKey = `context:${this.context.projectId}`;
+			await storage.removeState(contextKey);
+		}
+
 		const previousContext = this.context;
 		this.context = null;
 		this.snapshots.clear();

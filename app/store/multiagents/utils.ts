@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import { MultiAgentChatMessage, MultiAgentChatSession } from "./types";
 import { getMessageTextContent } from "@/app/utils";
-import { api } from "@/app/client/api";
+import { api, RequestMessage } from "@/app/client/api";
 import { strictLLMResult } from "@/app/chains/basic";
 
 interface ServerMessage {
@@ -127,7 +127,7 @@ ${agents
 
 	console.log("Prompt:", prompt);
 	try {
-		const messages = [{ role: "system", content: prompt }];
+		const messages = [{ role: "system", content: prompt }] as RequestMessage[];
 		const response = await strictLLMResult(messages);
 
 		// 从回复中提取数字

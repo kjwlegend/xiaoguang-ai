@@ -15,6 +15,13 @@ import { TaskStatus } from "../tasks/types";
 import { ExecutionMemoryManager } from "./execution-memory-manager";
 import { MemoryService } from "../memory/types";
 import { ModelPreference, ServiceManager } from "../service-manager";
+import { ExecutionContextManager } from "./execution-context";
+
+interface RetryConfig {
+	maxRetries: number;
+	retryDelay: number; // 毫秒
+	shouldRetry: (error: any) => boolean;
+}
 
 export class ExecutionExecutor extends EventEmitter {
 	private toolCache: ToolResultCache;
@@ -29,11 +36,20 @@ export class ExecutionExecutor extends EventEmitter {
 		},
 		default: 5 * 60 * 1000,
 	};
+	private retryConfig: RetryConfig = {
+		maxRetries: 3,
+		retryDelay: 1000,
+		shouldRetry: (error: any) => {
+			// 可以根据错误类型决定是否重试
+			return true;
+		},
+	};
 
 	constructor(
 		private llmService: LLMService,
 		private toolExecutor: ToolExecutor,
 		private memoryManager: ExecutionMemoryManager,
+		private contextManager: ExecutionContextManager,
 	) {
 		super();
 		this.toolCache = new ToolResultCache();
@@ -65,31 +81,23 @@ export class ExecutionExecutor extends EventEmitter {
 				};
 				executedSteps.set(step.id, updatedStep);
 
-				// 发出步骤开始事件，包含所有已执行步骤的状态
-				this.emit("step:started", {
-					task: context.tasks.current,
-					step: updatedStep,
-					executedSteps: Array.from(executedSteps.values()),
-				});
-
 				// 执行步骤
 				const result = await this.executeStep(updatedStep, context);
 				results.push(result);
 
 				// 将结果添加到 context
-				context.state.taskExecutions[context.tasks.current.id].results[
-					step.id
-				] = result;
+				await this.contextManager.updateStepResult(
+					context.tasks.current.id,
+					step.id,
+					result,
+				);
 
-				// 任务执行成功将 该任务从 context.state.taskExecutions 从pending 转移到 completed
 				if (result.success) {
-					context.state.taskExecutions[context.tasks.current.id].steps.pending =
-						context.state.taskExecutions[
-							context.tasks.current.id
-						].steps.pending.filter((step) => step.id !== step.id);
-					context.state.taskExecutions[
-						context.tasks.current.id
-					].steps.completed.push(step);
+					// 更新已完成的步骤
+					await this.contextManager.addStepToCompleted(
+						context.tasks.current.id,
+						step,
+					);
 
 					// 储存执行记忆
 					await this.memoryManager.storeStepMemory(step, result, context);
@@ -100,19 +108,11 @@ export class ExecutionExecutor extends EventEmitter {
 				// 更新完成状态
 				const completedStep = {
 					...updatedStep,
-					status: "completed" as TaskStatus,
+					status: result.success ? "completed" : ("failed" as TaskStatus),
 					result,
 					timestamp: new Date().toISOString(),
 				};
 				executedSteps.set(step.id, completedStep);
-
-				// 发出步骤完成事件，包含所有已执行步骤的状态
-				this.emit("step:completed", {
-					task: context.tasks.current,
-					step: completedStep,
-					result,
-					executedSteps: Array.from(executedSteps.values()),
-				});
 
 				// 检查执行状态
 				if (context.state.status === "paused") {
@@ -120,15 +120,12 @@ export class ExecutionExecutor extends EventEmitter {
 				}
 
 				if (!result.success) {
-					throw new Error(`Step ${step.id} failed: ${result.error}`);
+					console.error(`Step ${step.id} failed: ${result.error}`);
+					continue;
 				}
 			} catch (error) {
 				console.error(`[ExecutionExecutor] Step execution failed:`, error);
-				this.emit("step:failed", {
-					task: context.tasks.current,
-					step,
-					error,
-				});
+
 				throw error;
 			}
 		}
@@ -140,8 +137,17 @@ export class ExecutionExecutor extends EventEmitter {
 	async executeStep(
 		step: ExecutionStep,
 		context: ExecutionContext,
+		retryCount = 0,
 	): Promise<any> {
-		console.log(`[ExecutionExecutor] "execute" step: ${step.id}`);
+		console.log(
+			`[ExecutionExecutor] "execute" step: ${step.id}, attempt: ${retryCount + 1}`,
+		);
+
+		// 发出步骤开始事件，包含所有已执行步骤的状态
+		this.emit("step:started", {
+			task: context.tasks.current,
+			step: step,
+		});
 
 		try {
 			// 1. 准备执行上下文
@@ -154,27 +160,89 @@ export class ExecutionExecutor extends EventEmitter {
 			const executionPlan = await this.getExecutionPlan(step, executionContext);
 
 			// 3. 执行工具调用
+			let result;
 			if (executionPlan.functionCall) {
-				return await this.executeToolCall(
+				const toolResult = await this.executeToolCall(
 					executionPlan.functionCall,
 					step,
 					context,
 				);
+				result = {
+					...toolResult,
+					stepId: step.id,
+					timestamp: new Date().toISOString(),
+				};
+			} else {
+				result = {
+					success: true,
+					output: executionPlan.content,
+					type: "text",
+					stepId: step.id,
+					timestamp: new Date().toISOString(),
+				};
 			}
-			// 4. 处理纯文本响应
-			return {
-				success: true,
-				output: executionPlan.content,
-				type: "text",
-				stepId: step.id,
+
+			// 统一更新完成状态
+			const completedStep = {
+				...step,
+				status: result.success ? "completed" : ("failed" as TaskStatus),
+				result,
+				timestamp: new Date().toISOString(),
 			};
+
+			if (result.success) {
+				// 发出步骤完成事件
+				this.emit("step:completed", {
+					task: context.tasks.current,
+					step: completedStep,
+					result,
+				});
+			} else {
+				this.emit("step:failed", {
+					task: context.tasks.current,
+					step: completedStep,
+					error: result.error,
+				});
+			}
+
+			return result;
 		} catch (error) {
 			console.error(`[ExecutionExecutor] Step execution error:`, error);
+
+			// 检查是否应该重试
+			if (
+				retryCount < this.retryConfig.maxRetries &&
+				this.retryConfig.shouldRetry(error)
+			) {
+				this.emit("step:failed", {
+					task: context.tasks.current,
+					step,
+					error,
+				});
+				// 发出重试事件
+				this.emit("step:retry", {
+					task: context.tasks.current,
+					step,
+					error,
+					retryCount: retryCount + 1,
+				});
+
+				// 等待重试延迟
+				await new Promise((resolve) =>
+					setTimeout(resolve, this.retryConfig.retryDelay),
+				);
+
+				// 递归重试
+				return this.executeStep(step, context, retryCount + 1);
+			}
+
+			// 如果不重试或重试次数已达上限，返回错误结果
 			return {
 				success: false,
 				error: error instanceof Error ? error.message : String(error),
 				type: "error",
 				stepId: step.id,
+				retryCount,
 			};
 		}
 	}
@@ -215,7 +283,6 @@ export class ExecutionExecutor extends EventEmitter {
 				type: "tool",
 				toolUsed: name,
 				fromCache: true,
-				stepId: step.id,
 			};
 		}
 
@@ -226,7 +293,7 @@ export class ExecutionExecutor extends EventEmitter {
 		}
 
 		const result = await this.toolExecutor.executeTool(tool, args);
-		console.log("tool result", result);
+
 		// 缓存结果
 		if (result.success) {
 			const ttl = this.getToolCacheTTL(name);
@@ -240,7 +307,6 @@ export class ExecutionExecutor extends EventEmitter {
 			type: "tool",
 			toolUsed: name,
 			fromCache: false,
-			stepId: step.id,
 		};
 	}
 
@@ -248,6 +314,7 @@ export class ExecutionExecutor extends EventEmitter {
 		step: ExecutionStep,
 		context: ExecutionContext,
 	): Promise<any> {
+		console.log("context", context);
 		// Get previous step results
 		const currentTaskExecution =
 			context.state.taskExecutions[context.tasks.current.id];
@@ -349,5 +416,27 @@ export class ExecutionExecutor extends EventEmitter {
 		listener: (data: ExecutionEventDataMap[E]) => void,
 	): this {
 		return super.on(event, listener);
+	}
+
+	// 添加一个方法用于手动重试失败的步骤
+	async retryStep(
+		step: ExecutionStep,
+		context: ExecutionContext,
+	): Promise<any> {
+		// 重置步骤状态
+		const updatedStep = {
+			...step,
+			status: "pending" as TaskStatus,
+			timestamp: new Date().toISOString(),
+		};
+
+		// 发出重试开始事件
+		this.emit("step:retry-manual", {
+			task: context.tasks.current,
+			step: updatedStep,
+		});
+
+		// 重新执行步骤
+		return this.executeStep(updatedStep, context);
 	}
 }

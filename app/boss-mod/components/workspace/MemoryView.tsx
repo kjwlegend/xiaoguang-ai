@@ -336,16 +336,24 @@ function MemoryDetail({ memory }: { memory: TaskMemory }) {
 										>
 											<Badge
 												variant={
-													improvement.priority === "high"
-														? "destructive"
-														: improvement.priority === "medium"
-															? "default"
-															: "secondary"
+													typeof improvement === "string"
+														? "secondary"
+														: improvement.priority === "high"
+															? "destructive"
+															: improvement.priority === "medium"
+																? "default"
+																: "secondary"
 												}
 											>
-												{improvement.type}
+												{typeof improvement === "string"
+													? "建议"
+													: improvement.type || "建议"}
 											</Badge>
-											<p>{improvement.description}</p>
+											<p>
+												{typeof improvement === "string"
+													? improvement
+													: improvement.description}
+											</p>
 										</div>
 									))}
 								</div>

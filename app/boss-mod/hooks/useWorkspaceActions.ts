@@ -63,30 +63,41 @@ export function useWorkspaceActions() {
 		const handleStepStarted = ({
 			task,
 			step,
-			executedSteps,
 		}: {
 			task: any;
 			step: ExecutionStep;
-			executedSteps: ExecutionStep[];
 		}) => {
 			const currentAction = state.actions.find((a) => a.taskId === task.id);
 			if (!currentAction) return;
 
-			console.log("[handleStepStarted] Processing step:", {
-				stepId: step.id,
-				step,
-				executedSteps,
-			});
-
 			updateState({
-				actions: state.actions.map((action) =>
-					action.taskId === task.id
-						? {
-								...action,
-								steps: executedSteps,
-							}
-						: action,
-				),
+				actions: state.actions.map((action) => {
+					if (action.taskId !== task.id) return action;
+
+					// 检查步骤是否已存在
+					const existingStepIndex = action.steps.findIndex(
+						(s) => s.id === step.id,
+					);
+
+					if (existingStepIndex !== -1) {
+						// 如果步骤已存在，只更新状态
+						const updatedSteps = [...action.steps];
+						updatedSteps[existingStepIndex] = {
+							...updatedSteps[existingStepIndex],
+							status: "executing" as TaskStatus,
+						};
+						return { ...action, steps: updatedSteps };
+					} else {
+						// 如果是新步骤，添加到数组中
+						return {
+							...action,
+							steps: [
+								...action.steps,
+								{ ...step, status: "executing" as TaskStatus },
+							],
+						};
+					}
+				}),
 			});
 		};
 
@@ -94,53 +105,29 @@ export function useWorkspaceActions() {
 			task,
 			step,
 			result,
-			executedSteps,
 		}: {
 			task: any;
 			step: ExecutionStep;
 			result: any;
-			executedSteps: ExecutionStep[];
 		}) => {
 			const currentAction = state.actions.find((a) => a.taskId === task.id);
 			if (!currentAction) return;
-
-			console.log("[handleStepCompleted] Processing step:", {
-				stepId: step.id,
-				step,
-				result,
-				executedSteps,
-			});
-
-			const stepIndex = currentAction.steps.findIndex((s) => s.id === step.id);
-			if (stepIndex === -1) return;
-
-			const updatedSteps = currentAction.steps.map((s, index) => {
-				if (s.id === step.id) {
-					return {
-						...s,
-						...step,
-						status: "completed" as TaskStatus,
-						result: {
-							...(s.result || {}),
-							...result,
-						},
-					};
-				}
-				if (index < stepIndex) {
-					return {
-						...s,
-						status: "completed" as TaskStatus,
-					};
-				}
-				return s;
-			});
 
 			updateState({
 				actions: state.actions.map((action) =>
 					action.taskId === task.id
 						? {
 								...action,
-								steps: updatedSteps,
+								steps: action.steps.map((s) =>
+									s.id === step.id
+										? {
+												...s,
+												...step,
+												status: "completed" as TaskStatus,
+												result: { ...(s.result || {}), ...result },
+											}
+										: s,
+								),
 							}
 						: action,
 				),
@@ -158,11 +145,6 @@ export function useWorkspaceActions() {
 		}) => {
 			const currentAction = state.actions.find((a) => a.taskId === task.id);
 			if (!currentAction) return;
-
-			console.log("[handleStepFailed] Processing failed step:", {
-				stepId: step.id,
-				error: error.message,
-			});
 
 			updateState({
 				actions: state.actions.map((action) =>

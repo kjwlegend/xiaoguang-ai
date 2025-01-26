@@ -45,7 +45,7 @@ export class ServiceManager extends EventEmitter {
 
 	// 将 modelPreference 改为 static
 	private static _modelPreference: ModelPreference = {
-		planningModel: "gpt-4o-mini",
+		planningModel: "deepseek-reasoner",
 		memoryModel: "gpt-4o-mini",
 		actionModel: "gpt-4o-mini",
 	};
@@ -163,6 +163,11 @@ export class ServiceManager extends EventEmitter {
 			this._workspaceManager?.clear(),
 			this._memoryService?.clear(),
 		]);
+
+		// 清理本地存储
+		if (typeof window !== "undefined") {
+			localStorage.removeItem("planning_state");
+		}
 
 		// // 重置服务实例
 		// this._taskQueue = null;

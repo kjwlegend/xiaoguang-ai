@@ -82,6 +82,7 @@ export class WorkspaceStateManager implements IWorkspaceStateManager {
 			actions: [],
 			files: [],
 			metadata: {},
+			currentPlan: undefined,
 			dailyUsage: 0,
 			lastUpdateDate: new Date().toISOString(),
 		};

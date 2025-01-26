@@ -162,9 +162,19 @@ export const DEFAULT_MODELS = [
 			{
 				key: "Pro",
 				name: "deepseek-chat",
-				displayName: "Deepseek模型-v2.5",
+				displayName: "Deepseek模型-v3",
 				available: true,
 				proModel: false,
+				supportFunctionCall: true,
+				isSupportRAG: true,
+				visionModel: false,
+			},
+			{
+				key: "Reasoner",
+				name: "deepseek-reasoner",
+				displayName: "Deepseek模型-R1 推理",
+				available: true,
+				proModel: true,
 				supportFunctionCall: true,
 				isSupportRAG: true,
 				visionModel: false,
@@ -188,8 +198,6 @@ export const DEFAULT_MODELS = [
 	},
 ] as const;
 
-import { getServerSideConfig } from "@/app/config/server";
-
 export const oss_base = "https://xiaoguangai.oss-cn-shanghai.aliyuncs.com";
 
 // const env = getServerSideConfig().server_url;
@@ -199,7 +207,7 @@ export const server_url = "https://admin.xiaoguang.fun";
 
 // export const server_url = "http://localhost:8000";
 
-export const version = "3.2.1";
+export const version = "4.0.0";
 
 export const CHAT_PAGE_SIZE = 15;
 export const MAX_RENDER_MSG_COUNT = 45;

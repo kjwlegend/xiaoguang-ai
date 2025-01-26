@@ -1,5 +1,5 @@
-import type { BaseTask } from "../../types";
-import { Task } from "./types";
+import type { BaseTask } from "./types";
+import type { Task } from "./types";
 export interface TaskQueue {
 	// 队列操作
 	enqueueTask(task: Task): void;

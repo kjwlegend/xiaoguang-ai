@@ -1,5 +1,4 @@
 import type { BaseTask, TaskMetadata, TaskStatus } from "../tasks/types";
-import type { ModelType } from "@/app/services/llm/types";
 import type { MetaData } from "../../types";
 
 // Planning 相关类型

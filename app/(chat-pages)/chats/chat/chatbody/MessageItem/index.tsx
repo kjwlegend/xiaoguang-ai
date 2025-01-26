@@ -14,7 +14,6 @@ import {
 	selectOrCopy,
 } from "@/app/utils";
 import { ChatMessage } from "@/app/types/chat";
-import MjActions from "../../midjourney";
 import { Loading3QuartersOutlined } from "@ant-design/icons";
 import Locale from "@/app/locales";
 import { PlayIcon } from "@/app/icons";
@@ -134,14 +133,6 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, i }) => {
 					{getMessageImages(message).length > 0 && (
 						<MessageImageContent images={getMessageImages(message)} />
 					)}
-
-					{!isUser &&
-						mjstatus &&
-						actions &&
-						actions !== "UPSCALE" &&
-						mjstatus.status == "SUCCESS" && (
-							<MjActions session={session} taskid={mjstatus.id} />
-						)}
 
 					<div className="mt-2 flex items-center gap-2 text-muted-foreground">
 						<MessageActions

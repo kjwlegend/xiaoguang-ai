@@ -13,7 +13,7 @@ import { useWorkspaceActions } from "../hooks/useWorkspaceActions";
 interface WorkspaceContextValue {
 	state: WorkspaceState;
 	updateState: (updates: Partial<WorkspaceState>) => Promise<void>;
-	saveFile: (path: string, content: string) => Promise<void>;
+	saveFile: (path: string, file: StoredFile) => Promise<void>;
 	readFile: (path: string) => Promise<string>;
 	listFiles: () => Promise<StoredFile[]>;
 	clear: () => Promise<void>;

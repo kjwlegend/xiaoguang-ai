@@ -1,6 +1,7 @@
 "use client";
 
 import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 
 interface AnalysisStreamProps {
@@ -14,12 +15,17 @@ export function AnalysisStream({ content, isStreaming }: AnalysisStreamProps) {
 			<div
 				className={cn(
 					"prose prose-sm max-w-none dark:prose-invert",
-					"prose-pre:border prose-pre:border-border prose-pre:bg-muted",
+					"prose-pre:border prose-pre:border-border prose-pre:bg-muted prose-pre:text-sm",
 					"prose-code:rounded-md prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-foreground",
 					"prose-headings:text-foreground prose-p:text-muted-foreground",
+					"prose-table:table-auto",
+					"prose-td:border prose-td:border-border prose-td:px-4 prose-td:py-2",
+					"prose-th:border prose-th:border-border prose-th:bg-muted prose-th:px-4 prose-th:py-2",
 				)}
 			>
-				<Markdown>{content || "等待分析开始..."}</Markdown>
+				<Markdown remarkPlugins={[remarkGfm]}>
+					{content || "等待分析开始..."}
+				</Markdown>
 			</div>
 			{isStreaming && (
 				<div className="absolute bottom-2 right-2">

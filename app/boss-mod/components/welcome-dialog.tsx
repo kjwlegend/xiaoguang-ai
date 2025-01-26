@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
+import { CheckCircle } from "lucide-react";
 
 export function WelcomeDialog() {
 	const [isOpen, setIsOpen] = useState(false);
@@ -33,10 +34,35 @@ export function WelcomeDialog() {
 			<DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-[1400px]">
 				<DialogHeader>
 					<DialogTitle>欢迎使用 Boss Mod</DialogTitle>
-					<DialogDescription className="space-y-4 pt-3">
-						<p className="font-medium text-red-500">
+					<DialogDescription className="space-y-3 pt-3">
+						<p className="rounded-md bg-red-50 p-2 text-sm font-medium text-red-500 dark:bg-red-950/50">
 							⚠️ 请注意：使用此功能将消耗较多的对话次数
 						</p>
+
+						<div className="rounded-md bg-blue-50 p-2.5 dark:bg-blue-950/50">
+							<p className="font-medium text-blue-700 dark:text-blue-300">
+								适用场景：
+							</p>
+							<div className="mt-1 grid grid-cols-2 gap-1.5 text-sm text-blue-600 dark:text-blue-200">
+								<div className="flex items-center gap-1">
+									<CheckCircle className="h-3.5 w-3.5" />
+									<span>项目调研规划</span>
+								</div>
+								<div className="flex items-center gap-1">
+									<CheckCircle className="h-3.5 w-3.5" />
+									<span>架构方案设计</span>
+								</div>
+								<div className="flex items-center gap-1">
+									<CheckCircle className="h-3.5 w-3.5" />
+									<span>功能分解规划</span>
+								</div>
+								<div className="flex items-center gap-1">
+									<CheckCircle className="h-3.5 w-3.5" />
+									<span>竞品分析研究</span>
+								</div>
+							</div>
+						</div>
+
 						<div className="space-y-2">
 							<p className="font-medium">使用指南：</p>
 							<ul className="list-disc space-y-1 pl-4">
@@ -54,7 +80,7 @@ export function WelcomeDialog() {
 								<li>在中间的行动面板点击具体行动，查看执行细节</li>
 							</ul>
 							<Image
-								src="https://xiaoguangai.oss-cn-shanghai.aliyuncs.com/public/boss-mod-instruction.png!webp90"
+								src="https://xiaoguangai.oss-cn-shanghai.aliyuncs.com/public/boss-mod-instruction.png"
 								alt="Welcome Dialog"
 								width={800}
 								height={0}

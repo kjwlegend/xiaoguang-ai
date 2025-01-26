@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useContext } from "react";
 import { useUserStore } from "@/app/store"; // 确保路径正确
-import { getChat } from "@/app/api/backend/chat";
+import { getChat } from "@/app/services/api/chats";
 import { ChatMessage, ChatSession } from "@/app/types/chat";
 
 export const useChatPagination = (

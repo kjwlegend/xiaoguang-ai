@@ -13,11 +13,13 @@ import { ANALYSIS_PROMPT, REFLECTION_PROMPT } from "./prompts";
 import { parseAnalysisResponse, parseReflectionResponse } from "./parser";
 import { BaseTask } from "../tasks/types";
 import { ModelPreference, ServiceManager } from "../service-manager";
+import { ExecutionContextManager } from "./execution-context";
 
 export class ExecutionAnalyzer {
 	constructor(
 		private llmService: LLMService,
 		private memoryService: MemoryService,
+		private contextManager: ExecutionContextManager,
 	) {}
 
 	get planningModel(): ModelType {
@@ -67,6 +69,15 @@ export class ExecutionAnalyzer {
 
 			// 7. 优化计划
 			// TODO: 后续采用一轮迭代优化
+
+			// 更新任务分析结果到上下文
+			await this.contextManager.updateTaskExecution(task.id, {
+				analysis: {
+					timestamp: Date.now(),
+					plan: analysis.plan,
+				},
+			});
+
 			return {
 				plan: analysis.plan as ExecutionStep[],
 			};
@@ -93,6 +104,17 @@ export class ExecutionAnalyzer {
 
 			// 4. 解析反思结果
 			const reflection = parseReflectionResponse(response.content);
+
+			// 保存反思结果到上下文
+			const context = await this.contextManager.getContext();
+			if (context) {
+				await this.contextManager.updateTaskExecution(task.id, {
+					reflection: {
+						timestamp: Date.now(),
+						result: reflection,
+					},
+				});
+			}
 
 			return reflection;
 		} catch (error) {

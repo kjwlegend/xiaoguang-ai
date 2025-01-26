@@ -5,9 +5,6 @@ export function validatePlanningContext(context: PlanningContext): void {
 	if (!context.goal) {
 		throw new Error("Planning context must include a goal");
 	}
-	if (!context.model) {
-		throw new Error("Planning context must include a model");
-	}
 }
 
 export function validateTask(task: PlanningTask): void {

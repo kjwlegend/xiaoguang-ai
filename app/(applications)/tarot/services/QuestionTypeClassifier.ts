@@ -25,7 +25,7 @@ export const classifyQuestion = async (questionText: string) => {
 			role: "user",
 			content: questionText,
 		},
-	];
+	] as RequestMessage[];
 
 	const output = await strictLLMResult(userinput);
 	// transer the output to json format

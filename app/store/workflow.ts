@@ -18,7 +18,6 @@ import { FileInfo } from "../client/platforms/utils";
 import { message } from "antd";
 
 import { WorkflowGroup, workflowChatSession } from "../types/workflow";
-import { createChat } from "../api/backend/chat";
 import { getMessageImages, getMessageTextContent } from "../utils";
 import _ from "lodash";
 

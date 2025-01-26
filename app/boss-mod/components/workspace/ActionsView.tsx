@@ -64,8 +64,10 @@ export function ActionsView() {
 	}, [actionNodes, searchTerm, filterType]);
 
 	// 重试步骤的处理函数
-	const handleRetry = async (stepId: string) => {
+	const handleRetry = async (action: any, step: any) => {
 		// todo: 目前方法只是占位
+		console.log("handleRetry", action, step);
+		services.executionAgent.retryStep(step);
 	};
 
 	if (!isReady) {
@@ -115,7 +117,7 @@ export function ActionsView() {
 						<ActionTaskCard
 							key={action.id}
 							action={action}
-							onRetry={handleRetry}
+							onRetry={(step) => handleRetry(action, step)}
 						/>
 					))}
 				</div>
@@ -151,7 +153,7 @@ function ActionTaskCard({
 	onRetry,
 }: {
 	action: ActionNode;
-	onRetry: (stepId: string) => Promise<void>;
+	onRetry: (action: any) => Promise<void>;
 }) {
 	const [isExpanded, setIsExpanded] = useState(true);
 
@@ -201,10 +203,28 @@ function ActionStepCard({
 	onRetry,
 }: {
 	step: ExecutionStep;
-	onRetry: (stepId: string) => Promise<void>;
+	onRetry: (action: any) => Promise<void>;
 }) {
 	const [showDetails, setShowDetails] = useState(false);
+	const [isRetrying, setIsRetrying] = useState(false);
 	const { toast } = useToast();
+
+	// 处理重试
+	const handleRetry = async (step: any) => {
+		try {
+			setIsRetrying(true);
+			await onRetry(step);
+			// 固定等待1秒
+			await new Promise((resolve) => setTimeout(resolve, 1000));
+		} catch (error) {
+			toast({
+				variant: "destructive",
+				description: "重试失败，请稍后再试",
+			});
+		} finally {
+			setIsRetrying(false);
+		}
+	};
 
 	const handleCopy = (text: string) => {
 		navigator.clipboard.writeText(text);
@@ -242,8 +262,17 @@ function ActionStepCard({
 				</div>
 				<div className="flex items-center space-x-2">
 					{step.status === "failed" && (
-						<Button variant="ghost" size="sm" onClick={() => onRetry(step.id)}>
-							<RotateCcw className="mr-1 h-4 w-4" />
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={() => handleRetry(step)}
+							disabled={isRetrying}
+						>
+							{isRetrying ? (
+								<Loader2 className="mr-1 h-4 w-4 animate-spin" />
+							) : (
+								<RotateCcw className="mr-1 h-4 w-4" />
+							)}
 							重试
 						</Button>
 					)}

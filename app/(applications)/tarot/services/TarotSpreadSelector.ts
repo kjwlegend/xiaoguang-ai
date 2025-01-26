@@ -61,7 +61,7 @@ export const classifySpread = async (spreadText: string) => {
 			role: "user",
 			content: spreadText,
 		},
-	];
+	] as RequestMessage[];
 
 	const output = await strictLLMResult(userinput);
 
@@ -73,8 +73,7 @@ export const classifySpread = async (spreadText: string) => {
 	return outputJson;
 };
 
-
 export const findSpreadIndex = (spreadName: string) => {
-    const index = TAROT_SPREADS.findIndex((spread) => spread.name === spreadName);
-    return index;
-}
+	const index = TAROT_SPREADS.findIndex((spread) => spread.name === spreadName);
+	return index;
+};

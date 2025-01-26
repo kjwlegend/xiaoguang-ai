@@ -35,8 +35,6 @@ import {
 import { Brain, Database, FileOutput, RefreshCcw } from "lucide-react";
 import { workspaceManager } from "../../services/workspace/manager";
 
-import type { ModelType } from "@/app/services/llm/types";
-
 // 添加重置类型定义
 interface ResetOptions {
 	planning?: boolean;
@@ -135,6 +133,7 @@ export function AgentControlPanel() {
 				await storage.clear();
 				setSelectedTaskId(null);
 				setIsPaused(true);
+				setTasksList([]);
 
 				toast({
 					title: "系统重置",
@@ -147,6 +146,7 @@ export function AgentControlPanel() {
 			// 部分重置
 			if (options.planning) {
 				await services.planningService.clear();
+				setTasksList([]);
 			}
 
 			if (options.memory) {
