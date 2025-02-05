@@ -135,15 +135,15 @@ export function ConversionSection() {
 								onClick={() => router.push("/auth")}
 								className="bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:from-blue-600 hover:to-purple-600"
 							>
-								立即开始免费试用
+								立即个人试用
 							</Button>
 							<Button
 								size="lg"
 								variant="outline"
-								onClick={() => router.push("/chats")}
+								onClick={() => router.push("/service")}
 								className="border-blue-500/20 bg-background/50 text-muted-foreground backdrop-blur-sm hover:bg-blue-500/10"
 							>
-								预约演示
+								立即企业咨询
 							</Button>
 						</div>
 					</motion.div>

@@ -14,14 +14,28 @@ import {
 	BarChart3,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { services, type ServiceItem } from "@/app/config/services";
+import {
+	services,
+	type ServiceItem,
+	type ActionType,
+} from "@/app/config/services";
+import { useRouter } from "next/navigation";
+import {
+	Dialog,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { useState } from "react";
 
 function ServiceCard({
 	service,
 	index,
+	onAction,
 }: {
 	service: ServiceItem;
 	index: number;
+	onAction: (action: ServiceItem["action"]) => void;
 }) {
 	return (
 		<motion.div
@@ -80,6 +94,7 @@ function ServiceCard({
 						<Button
 							className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:from-blue-600 hover:to-purple-600"
 							size="lg"
+							onClick={() => onAction(service.action)}
 						>
 							{service.cta || "了解更多"}
 							<ArrowRight className="ml-2 h-4 w-4" />
@@ -95,6 +110,44 @@ function ServiceCard({
 }
 
 export function CoreServices() {
+	const router = useRouter();
+	const [modalConfig, setModalConfig] = useState<{
+		open: boolean;
+		title?: string;
+		content?: React.ReactNode;
+	}>({
+		open: false,
+	});
+
+	const handleAction = (action: ServiceItem["action"]) => {
+		switch (action.type) {
+			case "scroll":
+				if (action.target) {
+					const element = document.getElementById(action.target);
+					if (element) {
+						element.scrollIntoView({ behavior: "smooth" });
+					}
+				}
+				break;
+
+			case "navigate":
+				if (action.target) {
+					router.push(action.target);
+				}
+				break;
+
+			case "modal":
+				if (action.modal) {
+					setModalConfig({
+						open: true,
+						title: action.modal.title,
+						content: action.modal.content,
+					});
+				}
+				break;
+		}
+	};
+
 	return (
 		<section className="relative py-20">
 			<div className="container relative z-10">
@@ -119,10 +172,28 @@ export function CoreServices() {
 
 				<div className="mt-16 grid h-full gap-8 md:grid-cols-4">
 					{services.map((service, index) => (
-						<ServiceCard key={index} service={service} index={index} />
+						<ServiceCard
+							key={index}
+							service={service}
+							index={index}
+							onAction={handleAction}
+						/>
 					))}
 				</div>
 			</div>
+
+			{/* 模态框 */}
+			<Dialog
+				open={modalConfig.open}
+				onOpenChange={(open) => setModalConfig({ open })}
+			>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>{modalConfig.title}</DialogTitle>
+					</DialogHeader>
+					<div className="mt-4">{modalConfig.content}</div>
+				</DialogContent>
+			</Dialog>
 
 			{/* 装饰性光晕 */}
 			<div className="pointer-events-none absolute inset-0 -z-10">

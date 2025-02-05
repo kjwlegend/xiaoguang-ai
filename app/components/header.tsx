@@ -19,6 +19,7 @@ import {
 	NavigationMenuList,
 	NavigationMenuTrigger,
 	navigationMenuTriggerStyle,
+	NavigationMenuViewport,
 } from "@/components/ui/navigation-menu";
 import { MenuItems, type MenuItem, type SubMenuItem } from "./menu-items";
 import { ThemeSwitcher } from "./themeSwitcher";
@@ -61,19 +62,18 @@ export function MainNav() {
 				</div>
 
 				{/* PC 导航菜单 */}
-				<NavigationMenu className="mx-6 hidden md:block">
+				<NavigationMenu className="relative z-10 mx-6 hidden md:block">
 					<NavigationMenuList>
 						{MenuItems.map((item) => (
 							<NavigationMenuItem key={item.key}>
 								{item.items ? (
-									// 带下拉菜单的项目
 									<>
 										<NavigationMenuTrigger>
 											{item.icon && <item.icon className="mr-2 h-4 w-4" />}
 											{item.label}
 										</NavigationMenuTrigger>
 										<NavigationMenuContent>
-											<ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
+											<ul className="grid w-[800px] gap-3 p-6 md:grid-cols-2">
 												{item.items.map((subItem) => (
 													<ListItem
 														key={subItem.key}
@@ -89,7 +89,6 @@ export function MainNav() {
 										</NavigationMenuContent>
 									</>
 								) : (
-									// 普通菜单项
 									<Link href={item.url || "#"} legacyBehavior passHref>
 										<NavigationMenuLink
 											className={navigationMenuTriggerStyle()}

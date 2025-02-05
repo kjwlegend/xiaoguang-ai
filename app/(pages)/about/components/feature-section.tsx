@@ -41,6 +41,16 @@ export function FeatureSection() {
 	let textArrayIndex = 0;
 	let charIndex = 0;
 
+	const scrollToElement = useCallback((elementId: string) => {
+		const element = document.getElementById(elementId);
+		if (element) {
+			element.scrollIntoView({
+				behavior: "smooth",
+				block: "nearest",
+			});
+		}
+	}, []);
+
 	const type = useCallback(() => {
 		if (charIndex < textArray[textArrayIndex].length) {
 			if (!cursorSpan.current?.classList.contains("typing"))
@@ -130,7 +140,7 @@ export function FeatureSection() {
 								<div className="mt-10 flex flex-col gap-4 sm:flex-row">
 									<Button
 										size="lg"
-										onClick={() => router.push("/chats")}
+										onClick={() => router.push("/auth")}
 										className="bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:from-blue-600 hover:to-purple-600"
 									>
 										立即体验
@@ -138,7 +148,7 @@ export function FeatureSection() {
 									<Button
 										size="lg"
 										variant="outline"
-										onClick={() => router.push("/auth")}
+										onClick={() => scrollToElement("what-we-can-do")}
 										className="border-blue-500/20 bg-background/50 text-muted-foreground backdrop-blur-sm hover:bg-blue-500/10"
 									>
 										了解更多
@@ -192,7 +202,9 @@ export function FeatureSection() {
 									<div className="bg-gradient-to-r from-blue-500 to-purple-500 bg-clip-text text-3xl font-bold text-transparent">
 										{item.number}
 									</div>
-									<div className="mt-2 text-xl font-semibold">{item.label}</div>
+									<div className="mt-2 text-xl font-semibold text-muted-foreground">
+										{item.label}
+									</div>
 									<div className="mt-2 text-muted-foreground">
 										{item.description}
 									</div>

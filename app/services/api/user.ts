@@ -27,3 +27,5 @@ export const getDailyCheckIn = api(appnamespace, "/daily-check-in/");
 
 // token refresh
 export const refreshToken = api(appnamespace, "/token/refresh/");
+
+export const submitConsultForm = api(appnamespace, "/contact-form/");

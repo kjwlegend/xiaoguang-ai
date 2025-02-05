@@ -10,6 +10,7 @@ import {
 	ArrowRight,
 	CheckCircle,
 } from "lucide-react";
+import { useCallback } from "react";
 
 const highlights = [
 	{
@@ -38,6 +39,16 @@ const features = [
 
 export function EnterpriseHero() {
 	const router = useRouter();
+
+	const scrollToElement = useCallback((elementId: string) => {
+		const element = document.getElementById(elementId);
+		if (element) {
+			element.scrollIntoView({
+				behavior: "smooth",
+				block: "start",
+			});
+		}
+	}, []);
 
 	return (
 		<section className="relative py-20">
@@ -78,7 +89,7 @@ export function EnterpriseHero() {
 						<div className="mt-8 flex flex-col gap-4 sm:flex-row">
 							<Button
 								size="lg"
-								onClick={() => router.push("/contact")}
+								onClick={() => scrollToElement("consult-form")}
 								className="bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:from-blue-600 hover:to-purple-600"
 							>
 								预约咨询
@@ -87,7 +98,7 @@ export function EnterpriseHero() {
 							<Button
 								size="lg"
 								variant="outline"
-								onClick={() => router.push("/case-study")}
+								onClick={() => scrollToElement("case-section")}
 								className="border-blue-500/20 bg-background/50 backdrop-blur-sm hover:bg-blue-500/10"
 							>
 								查看案例

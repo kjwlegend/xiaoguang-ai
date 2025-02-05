@@ -24,7 +24,9 @@ export default function AboutPage() {
 				<Suspense fallback={<LoadingSkeleton />}>
 					<div className="space-y-20 py-10">
 						<FeatureSection />
-						<WhatWeCanDoSection />
+						<div id="what-we-can-do">
+							<WhatWeCanDoSection />
+						</div>
 						<DifferentFromOthersSection />
 						<WhyChooseUsSection />
 						<PromotionSection />
