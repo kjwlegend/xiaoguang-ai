@@ -140,9 +140,9 @@ const buildUrl = (appurl: string, endpoint: string, id?: string | number) => {
 	return url.endsWith("/") ? url : `${url}/`;
 };
 
-export const api = (appurl: string, endpoint: string) => {
-	return async (params?: any, id?: string | number) => {
-		const url = buildUrl(appurl, endpoint, id);
+export function api<T = any>(namespace: string, path: string) {
+	return async (params?: T, id?: string | number) => {
+		const url = buildUrl(namespace, path, id);
 		try {
 			const response = await request.post(url, params);
 			return response.data;
@@ -150,7 +150,7 @@ export const api = (appurl: string, endpoint: string) => {
 			return handleError(error);
 		}
 	};
-};
+}
 
 export const apiGet = (appurl: string, endpoint: string) => {
 	return async (params?: any, id?: string | number) => {

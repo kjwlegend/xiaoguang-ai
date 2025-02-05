@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import axios from "axios";
 import * as cheerio from "cheerio";
-import { getRateLimiter } from "@/app/boss-mod/services/tools/utils/rate-limiter";
-import { getCache } from "@/app/boss-mod/services/tools/utils/cache";
-import { withRetry } from "@/app/boss-mod/services/tools/utils/retry";
+import { getRateLimiter } from "@/app/nova/services/tools/utils/rate-limiter";
+import { getCache } from "@/app/nova/services/tools/utils/cache";
+import { withRetry } from "@/app/nova/services/tools/utils/retry";
 
 interface CourseResult {
 	title: string;

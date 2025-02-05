@@ -50,7 +50,7 @@
 		--secondary: 240 3.7% 15.9%;
 		--secondary-foreground: 0 0% 98%;
 		--muted: 240 3.7% 15.9%;
-		--muted-foreground: 240 5% 64.9%;
+		--muted-foreground: 240 5% 84.9%;
 		--accent: 240 3.7% 15.9%;
 		--accent-foreground: 0 0% 98%;
 		--destructive: 0 62.8% 30.6%;
@@ -72,13 +72,38 @@
 		--sidebar-border: 240 3.7% 15.9%;
 		--sidebar-ring: 217.2 91.2% 59.8%;
 	}
+
+	body {
+		@apply bg-background text-foreground;
+	}
+
+	.text-muted {
+		@apply text-muted-foreground;
+	}
+
+	.text-secondary {
+		@apply text-muted-foreground;
+	}
+
+	p {
+		@apply text-foreground;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		@apply text-foreground;
+	}
+	li {
+		@apply text-muted-foreground;
+	}
 }
 @layer base {
 	* {
 		@apply border-border;
-	}
-	body {
-		@apply bg-background text-foreground;
 	}
 }
 

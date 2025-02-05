@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import axios from "axios";
-import { getRateLimiter } from "@/app/boss-mod/services/tools/utils/rate-limiter";
-import { getCache } from "@/app/boss-mod/services/tools/utils/cache";
-import { withRetry } from "@/app/boss-mod/services/tools/utils/retry";
-import { ApiKeyManager } from "@/app/boss-mod/services/tools/utils/api-key-manager";
+import { getRateLimiter } from "@/app/nova/services/tools/utils/rate-limiter";
+import { getCache } from "@/app/nova/services/tools/utils/cache";
+import { withRetry } from "@/app/nova/services/tools/utils/retry";
+import { ApiKeyManager } from "@/app/nova/services/tools/utils/api-key-manager";
 
 const stockLimiter = getRateLimiter("stock", {
 	tokensPerInterval: 5,

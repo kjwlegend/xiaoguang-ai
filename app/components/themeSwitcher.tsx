@@ -21,15 +21,11 @@ import {
 	Dropdown,
 } from "antd";
 
-import LoadingIcon from "@/app/icons/three-dots.svg";
-import { TopMenuItems } from "./menu-items";
-
 enum Theme {
 	Auto = "auto",
 	Dark = "dark",
 	Light = "light",
 }
-const items: any = TopMenuItems;
 
 const { Header } = Layout;
 import Locale from "@/app/locales";

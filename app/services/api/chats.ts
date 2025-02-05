@@ -133,3 +133,33 @@ export const updateMultipleAgent = apiPut(
 	appnamespace,
 	"/user/multiple-agents/:id/",
 );
+
+export interface CreateAutomatedWorkflowData {
+	user: number | string; // 用户ID外键
+	model_name: string; // 模型名称
+	type: "plan" | "execute" | "reflect"; // 工作流类型
+	session_id?: string; // 会话UUID
+	query?: string; // 查询内容
+	response?: any; // JSON响应内容
+}
+
+export const getAutomatedWorkflows = apiGet(
+	appnamespace,
+	"/user/automated-workflows/",
+);
+export const createAutomatedWorkflow = api<CreateAutomatedWorkflowData>(
+	appnamespace,
+	"/user/automated-workflows/",
+);
+export const updateAutomatedWorkflow = apiPut(
+	appnamespace,
+	"/user/automated-workflows/:id/",
+);
+export const deleteAutomatedWorkflow = api(
+	appnamespace,
+	"/user/automated-workflows/:id/",
+);
+export const getAutomatedWorkflowSessionHistory = apiGet(
+	appnamespace,
+	"/user/automated-workflows/get-session-history/",
+);

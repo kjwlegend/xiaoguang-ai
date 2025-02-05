@@ -29,7 +29,7 @@
 		"**/*.tsx",
 		".next/types/**/*.ts",
 		"app/calcTextareaHeight.ts",
-		"app/(chat-pages)/double-agents/hooks/useMultipleAgentsHook.ts",
+		"app/(chat-pages)/multi-agents/hooks/useMultipleAgentsHook.ts",
 		"**/*.test.ts",
 		"**/*.test.tsx"
 	],

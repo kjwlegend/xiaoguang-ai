@@ -1,13 +1,16 @@
 "use client";
 import React from "react";
-import { Loading } from "../../components/ui-lib";
+import { Skeleton, Row, Col } from "antd";
+import styles from "./intro.module.scss";
 
-function loading() {
+export default function LoadingSkeleton() {
 	return (
-		<>
-			<Loading />
-		</>
+		<div className={styles["loading-skeleton"]}>
+			<Row gutter={[24, 24]}>
+				<Col span={24}>
+					<Skeleton active paragraph={{ rows: 4 }} />
+				</Col>
+			</Row>
+		</div>
 	);
 }
-
-export default loading;

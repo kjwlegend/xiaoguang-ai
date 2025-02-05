@@ -18,8 +18,8 @@ export default function Logo() {
 					src={logoSrc}
 					alt="logo"
 					objectFit="contain"
-					width={137}
-					height={45}
+					width={100}
+					height={33}
 				/>
 			</Link>
 		</div>

@@ -8,10 +8,16 @@ import "./styles/layout.scss";
 import "./styles/theme.scss";
 import "./styles/window.scss";
 import { getClientConfig } from "./config/client";
-import Header from "./components/header";
+import { MainNav } from "./components/header";
 import Footer from "./components/footer";
 import { version } from "./constant";
-import { Button, ConfigProvider, ThemeConfig, theme } from "antd";
+import {
+	Button,
+	ConfigProvider,
+	ThemeConfig,
+	theme,
+	App as AntdApp,
+} from "antd";
 import Script from "next/script";
 
 import { useAppConfig } from "./store";
@@ -205,22 +211,24 @@ export default function RootLayout({
 				</Script>
 			</head>
 			<body>
-				<section className="appcontainer">
-					<AppGeneralContext.Provider
-						value={{
-							isMobile,
-						}}
-					>
-						<GlobalLoadingProvider>
-							<ConfigProvider theme={theme}>
-								<Header />
-								{children}
-								<Footer />
-								<Toaster />
-							</ConfigProvider>
-						</GlobalLoadingProvider>
-					</AppGeneralContext.Provider>
-				</section>
+				<AntdApp style={{ height: "100vh", width: "100vw" }}>
+					<section className="appcontainer">
+						<AppGeneralContext.Provider
+							value={{
+								isMobile,
+							}}
+						>
+							<GlobalLoadingProvider>
+								<ConfigProvider theme={theme}>
+									<MainNav />
+									{children}
+									<Footer />
+									<Toaster />
+								</ConfigProvider>
+							</GlobalLoadingProvider>
+						</AppGeneralContext.Provider>
+					</section>
+				</AntdApp>
 			</body>
 
 			<script

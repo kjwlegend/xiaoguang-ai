@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { useUserStore } from "@/app/store/user";
 import CheckoutModal from "./CheckoutModal";
+import { cn } from "@/lib/utils";
 
 const MembershipUpgrade = () => {
 	const { user } = useUserStore();
@@ -75,7 +76,16 @@ const MembershipUpgrade = () => {
 	return (
 		<section className="space-y-8">
 			<div className="space-y-4 text-center">
-				<h1 className="text-3xl font-bold">会员购买</h1>
+				<h2 className="text-3xl font-bold tracking-tight md:text-4xl">
+					会员
+					<span className="bg-gradient-to-r from-blue-500 to-purple-500 bg-clip-text text-transparent">
+						{" "}
+						购买方案
+					</span>
+				</h2>
+				<p className="mt-4 text-lg text-muted-foreground">
+					选择最适合您的会员方案，开启AI智能助手之旅
+				</p>
 				<div className="flex items-center justify-center gap-2">
 					<span className={!isYearly ? "font-bold" : "text-muted-foreground"}>
 						月付
@@ -96,7 +106,8 @@ const MembershipUpgrade = () => {
 						transition={{ delay: index * 0.1 }}
 						className="relative"
 					>
-						<Card className={`relative h-full overflow-hidden ${tier.color}`}>
+						<Card className="group relative overflow-hidden rounded-xl border border-border/50 bg-gradient-to-br from-background/80 to-background/40 backdrop-blur-sm transition-all duration-300">
+							<div className="absolute inset-0 -z-10 bg-gradient-to-br from-blue-500/5 to-purple-500/5 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
 							{tier.popular && (
 								<div className="absolute right-0 top-0 bg-yellow-500 px-3 py-1 text-sm text-white">
 									最受欢迎
@@ -125,7 +136,12 @@ const MembershipUpgrade = () => {
 							</CardContent>
 							<CardFooter>
 								<Button
-									className="w-full"
+									className={cn(
+										"w-full",
+										tier.buttonVariant === "outline"
+											? "border-blue-500/20 hover:bg-blue-500/10"
+											: "bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600",
+									)}
 									variant={tier.buttonVariant}
 									onClick={() => handleUpgrade(tier.name, tier.productKey)}
 									disabled={user.membership_level === tier.productKey}

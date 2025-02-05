@@ -34,7 +34,6 @@ import { showConfirm, showToast } from "@/app/components/ui-lib";
 import { useAuthStore } from "@/app/store/auth";
 
 import AuthPage from "@/app/(pages)/auth/page";
-import DrawerMenu from "@/app/components/drawer-menu";
 import UserInfo from "@/app/components/userinfo";
 import { Divider } from "antd";
 
@@ -227,13 +226,6 @@ function MobileSideBar({
 
 	return (
 		<div className={`${styles.sidebar} ${className}`}>
-			<div className={styles["sidebar-header-bar"]}>
-				<div className={styles["header-content"]}>
-					<DrawerMenu />
-					<Logo />
-				</div>
-			</div>
-
 			<div
 				className={styles["sidebar-body"]}
 				onClick={(e) => {

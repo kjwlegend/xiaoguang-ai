@@ -16,6 +16,7 @@ import { useUserStore } from "@/app/store/user";
 import CheckoutModal from "./CheckoutModal";
 import { getAllProducts } from "../productUtils";
 import { Product } from "@/app/services/api/orders";
+import { cn } from "@/lib/utils";
 
 const SingleItemsPage = () => {
 	const { user } = useUserStore();
@@ -46,7 +47,19 @@ const SingleItemsPage = () => {
 
 	return (
 		<section className="space-y-8">
-			<h2 className="text-center text-2xl font-bold">单品购买</h2>
+			<div className="text-center">
+				<h2 className="text-3xl font-bold tracking-tight md:text-4xl">
+					单品
+					<span className="bg-gradient-to-r from-blue-500 to-purple-500 bg-clip-text text-transparent">
+						{" "}
+						购买
+					</span>
+				</h2>
+				<p className="mt-4 text-lg text-muted-foreground">
+					灵活选择，按需购买您所需的服务次数
+				</p>
+			</div>
+
 			<div className="grid gap-8 md:grid-cols-3">
 				{products.map((product, index) => (
 					<motion.div
@@ -55,15 +68,16 @@ const SingleItemsPage = () => {
 						animate={{ opacity: 1, y: 0 }}
 						transition={{ delay: index * 0.1 }}
 					>
-						<Card>
-							<CardHeader>
+						<Card className="group relative overflow-hidden rounded-xl border border-border/50 bg-gradient-to-br from-background/80 to-background/40 backdrop-blur-sm transition-all duration-300">
+							<div className="absolute inset-0 -z-10 bg-gradient-to-br from-blue-500/5 to-purple-500/5 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+							<CardHeader className="flex flex-col items-center justify-center">
 								<CardTitle className="text-lg">{product.name}</CardTitle>
 								<CardDescription>
 									价格: ¥{product.price} / {product.unit}
 								</CardDescription>
 							</CardHeader>
 							<CardContent className="space-y-4">
-								<div className="flex items-center gap-2">
+								<div className="flex items-center justify-center gap-2">
 									<Button
 										variant="outline"
 										size="icon"
@@ -103,7 +117,10 @@ const SingleItemsPage = () => {
 							</CardContent>
 							<CardFooter>
 								<Button
-									className="w-full"
+									className={cn(
+										"w-full",
+										"bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600",
+									)}
 									onClick={() => handlePurchase(product)}
 								>
 									购买
