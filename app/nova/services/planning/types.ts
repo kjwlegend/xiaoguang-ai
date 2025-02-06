@@ -20,7 +20,6 @@ export interface PlanningContext {
 		style?: string;
 		customRequirements?: string;
 	};
-	userId: string;
 }
 
 // Planning 任务

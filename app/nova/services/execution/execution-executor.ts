@@ -16,14 +16,15 @@ import { ExecutionMemoryManager } from "./execution-memory-manager";
 import { MemoryService } from "../memory/types";
 import { ModelPreference, ServiceManager } from "../service-manager";
 import { ExecutionContextManager } from "./execution-context";
-
+import { createAutomatedWorkflow } from "@/app/services/api/chats";
+import { BaseService } from "../base-service";
 interface RetryConfig {
 	maxRetries: number;
 	retryDelay: number; // 毫秒
 	shouldRetry: (error: any) => boolean;
 }
 
-export class ExecutionExecutor extends EventEmitter {
+export class ExecutionExecutor extends BaseService {
 	private toolCache: ToolResultCache;
 	private cacheConfig: CacheConfig = {
 		enabled: true,
@@ -46,12 +47,13 @@ export class ExecutionExecutor extends EventEmitter {
 	};
 
 	constructor(
+		serviceManager: ServiceManager,
 		private llmService: LLMService,
 		private toolExecutor: ToolExecutor,
 		private memoryManager: ExecutionMemoryManager,
 		private contextManager: ExecutionContextManager,
 	) {
-		super();
+		super(serviceManager);
 		this.toolCache = new ToolResultCache();
 	}
 
@@ -197,6 +199,18 @@ export class ExecutionExecutor extends EventEmitter {
 					step: completedStep,
 					result,
 				});
+
+				// 请求服务端
+				const res = await createAutomatedWorkflow({
+					session_id: this.serviceManager.sessionId,
+					user: this.serviceManager.user.id,
+					model_name: this.actionModel,
+					type: "execute",
+					query: step.content,
+					response: result.output,
+				});
+
+				console.log("execution res", res);
 			} else {
 				this.emit("step:failed", {
 					task: context.tasks.current,

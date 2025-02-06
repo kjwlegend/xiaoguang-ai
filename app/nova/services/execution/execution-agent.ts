@@ -59,6 +59,7 @@ export class ExecutionAgent
 		);
 		this.outputManager = new ExecutionOutputManager(outputService);
 		this.executor = new ExecutionExecutor(
+			serviceManager,
 			llmService,
 			this.toolExecutor,
 			this.memoryManager,

@@ -58,23 +58,6 @@ export class PlanGenerator extends BaseService implements IPlanGenerator {
 
 			// console.log("finalPlan", finalPlan);
 
-			// 请求服务端
-			const res = await createAutomatedWorkflow({
-				user: this.serviceManager.user.id,
-				model_name: this.planningModel,
-				type: "plan",
-				query: context.goal + "\n" + context.constraints,
-				response: initialPlan,
-			});
-
-			console.log("res", res);
-
-			if (res.status === 200) {
-				// 获取sessionid 并更新状态
-				const sessionId = res.data.session_id;
-				this.serviceManager.setSessionId(sessionId);
-			}
-
 			// 发出完成事件
 			this.emit(EVENTS.PLAN.COMPLETED, initialPlan);
 
@@ -118,6 +101,23 @@ export class PlanGenerator extends BaseService implements IPlanGenerator {
 		);
 
 		const tasks = this.parsePlanResponse(taskResponse.content);
+
+		// 请求服务端
+		const res = await createAutomatedWorkflow({
+			user: this.serviceManager.user.id,
+			model_name: this.planningModel,
+			type: "plan",
+			query: context.goal + "\n" + JSON.stringify(context.constraints, null, 2),
+			response: analysis + "\n" + JSON.stringify(tasks, null, 2),
+		});
+
+		console.log("res", res);
+
+		if (res.code === 200) {
+			// 获取sessionid 并更新状态
+			const sessionId = res.data.session_id;
+			this.serviceManager.setSessionId(sessionId);
+		}
 
 		// 合并结果
 		return tasks;

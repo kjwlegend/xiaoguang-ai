@@ -13,6 +13,7 @@ import { EVENTS, PLANNING_STATUS } from "./constants";
 import { IdGenerator } from "./utils/id-generator";
 import { ModelPreference, ServiceManager } from "../service-manager";
 import { BaseService } from "../base-service";
+import { createAutomatedWorkflow } from "@/app/services/api/chats";
 
 export class PlanningService extends BaseService implements IPlanningService {
 	private planGenerator: PlanGenerator;

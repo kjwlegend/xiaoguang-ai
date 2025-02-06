@@ -155,6 +155,7 @@ export class ServiceManager extends EventEmitter {
 				user: config.user,
 				sessionId: config.sessionId || "",
 			};
+			await storage.setState("service-state", this.state);
 
 			// 初始化各个服务，传入 this 作为 ServiceManager
 			this._workspaceManager = workspaceManager;
@@ -200,13 +201,17 @@ export class ServiceManager extends EventEmitter {
 	}
 
 	// 更新状态方法
-	updateState(newState: Partial<ServiceState>) {
+	async updateState(newState: Partial<ServiceState>) {
 		if (!this.state) throw new Error("ServiceManager not initialized");
 
 		this.state = {
 			...this.state,
 			...newState,
 		};
+
+		await storage.setState("service-state", this.state);
+
+		console.log("[ServiceManager] State updated:", this.state);
 
 		this.emit("stateChanged", this.state);
 	}
@@ -237,6 +242,7 @@ export class ServiceManager extends EventEmitter {
 		// 清理本地存储
 		if (typeof window !== "undefined") {
 			localStorage.removeItem("planning_state");
+			await storage.removeState("service-state");
 		}
 
 		// // 重置服务实例
