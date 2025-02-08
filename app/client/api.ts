@@ -79,8 +79,8 @@ export interface ChatOptions {
 	messages: RequestMessage[];
 	config: LLMConfig;
 	onToolUpdate?: (toolName: string, toolInput: string) => void;
-	onUpdate?: (message: string, chunk: string) => void;
-	onFinish: (message: string) => void;
+	onUpdate?: (message: string, reasoningContent?: string) => void;
+	onFinish: (message: string, reasoningContent?: string) => void;
 	onError?: (err: Error) => void;
 	onController?: (controller: AbortController) => void;
 }

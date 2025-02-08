@@ -1,11 +1,14 @@
+// 定义模型类型
 export type ModelType =
 	| "gpt-4o"
 	| "gpt-4o-mini"
-	| "claude-2"
-	| "claude-instant"
+	| "doubao-pro-32k"
 	| "deepseek-chat"
 	| "deepseek-reasoner"
-	| "doubao-32k-pro";
+	| "gemini-2.0-flash-exp" // 添加 Gemini 模型
+	| "gemini-2.0-flash-thinking-exp"
+	| "gemini-2.0-pro-exp"
+	| "qwen-2.5"; // 添加 阿里 模型
 
 export interface Message {
 	role: "system" | "user" | "assistant" | "function";

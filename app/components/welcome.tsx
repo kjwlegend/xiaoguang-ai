@@ -76,21 +76,16 @@ const ModalPopup = () => {
 			footer={null}
 		>
 			<div className={styles.content}>
-				<p className={styles.title}>小光AI 3.0 全新升级</p>
+				<p className={styles.title}>小光AI 4.0 全新突破 - 自主规划智能体</p>
 
 				<div className={styles.description}>
 					<div className={styles["description-item"]}>
-						<p className={`${styles["description-title"]}`}>每日对话额度升级</p>
+						<p className={`${styles["description-title"]}`}>灵珑 NOVA 模式</p>
 						<p className={styles["description-content"]}>
-							每天免费使用基础模型200次。释放您的创意潜能。
+							自主规划智能体，带来更智能、更高效的对话体验。
 						</p>
 					</div>
-					<div className={styles["description-item"]}>
-						<p className={styles["description-title"]}>对话质量全面升级</p>
-						<p className={styles["description-content"]}>
-							顶级模型 + 专业提示词，带来精准、流畅、富有洞察力的对话。
-						</p>
-					</div>
+
 					<div className={styles["description-item"]}>
 						<p className={styles["description-title"]}>多Agent协作模式</p>
 						<p className={styles["description-content"]}>

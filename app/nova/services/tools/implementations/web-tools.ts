@@ -381,7 +381,7 @@ export const webTools = [
 	// httpGetTool,
 	courseSearchTool,
 	githubSearchTool,
-	bochaSearchTool,
-	bochaWebSearchTool,
+	// bochaSearchTool,
+	// bochaWebSearchTool,
 	jinaReaderTool,
 ];

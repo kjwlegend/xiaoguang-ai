@@ -119,18 +119,34 @@ export function handleChatCallbacks(
 	const user = useUserStore.getState().user;
 
 	return {
-		onUpdate: (message: string) => {
+		onUpdate: (message: string, reasoningContent?: string) => {
 			botMessage.streaming = true;
+
+			console.log("onUpdateCallback: ", message);
+
+			if (reasoningContent) {
+				// 创建新的消息对象以确保引用变化
+				Object.assign(botMessage, {
+					streaming: true,
+					content: reasoningContent,
+					lastUpdateTime: Date.now(),
+				});
+
+				if (onUpdateCallback) {
+					onUpdateCallback(reasoningContent);
+				}
+			}
 			if (message) {
 				// 创建新的消息对象以确保引用变化
 				Object.assign(botMessage, {
 					streaming: true,
-					content: message,
+					content: reasoningContent + message,
 					lastUpdateTime: Date.now(),
 				});
-			}
-			if (onUpdateCallback) {
-				onUpdateCallback(message);
+
+				if (onUpdateCallback) {
+					onUpdateCallback(message);
+				}
 			}
 		},
 		onToolUpdate: (
@@ -216,7 +232,7 @@ export function sendChatMessage(
 	agent: Mask,
 	sendMessages: ChatMessage[] | RequestMessage[],
 	callbacks: {
-		onUpdate?: (message: string) => void;
+		onUpdate?: (message: string, reasoningContent?: string) => void;
 		onFinish: (message: string) => void;
 		onError?: (error: Error) => void;
 		onController?: (controller: AbortController) => void;

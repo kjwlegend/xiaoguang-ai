@@ -57,6 +57,7 @@ interface RequestPayload {
 	frequency_penalty: number;
 	top_p: number;
 	max_tokens?: number;
+	include_reasoning?: boolean;
 }
 
 function CheckUserBalance() {
@@ -120,6 +121,9 @@ export class ChatGPTApi implements LLMApi {
 
 	extractMessage(res: any) {
 		return res.choices?.at(0)?.message?.content ?? "";
+	}
+	extractReasoningContent(res: any) {
+		return res.choices?.at(0)?.message?.reasoning_content ?? "";
 	}
 
 	async speech(options: SpeechOptions): Promise<ArrayBuffer> {
@@ -227,8 +231,7 @@ export class ChatGPTApi implements LLMApi {
 			presence_penalty: modelConfig.presence_penalty,
 			frequency_penalty: modelConfig.frequency_penalty,
 			top_p: modelConfig.top_p,
-			// max_tokens: Math.max(modelConfig.max_tokens, 1024),
-			// Please do not ask me why not send max_tokens, no reason, this param is just shit, I dont want to explain anymore.
+			include_reasoning: true,
 		};
 
 		// add max_tokens to vision model
@@ -260,6 +263,7 @@ export class ChatGPTApi implements LLMApi {
 			if (shouldStream) {
 				let responseText = "";
 				let remainText = "";
+				let reasoningContent = "";
 				let finished = false;
 				if (balance.error) {
 					options.onFinish(balance.msg ?? "余额不足, 请充值");
@@ -281,9 +285,10 @@ export class ChatGPTApi implements LLMApi {
 						const fetchCount = Math.max(1, Math.round(remainText.length / 20));
 						const fetchText = remainText.slice(0, fetchCount);
 						responseText += fetchText;
+						reasoningContent += fetchText;
 						// console.log("[Response Animation] fetch", fetchText);
 						remainText = remainText.slice(fetchCount);
-						options.onUpdate?.(responseText, fetchText);
+						options.onUpdate?.(responseText, reasoningContent);
 					}
 
 					requestAnimationFrame(animateResponseText);
@@ -350,13 +355,15 @@ export class ChatGPTApi implements LLMApi {
 						try {
 							const json = JSON.parse(text);
 							const choices = json.choices as Array<{
-								delta: { content: string };
+								delta: { content: string; reasoning_content: string };
 							}>;
 							const delta = choices[0]?.delta?.content;
+							const reasoning_content = choices[0]?.delta?.reasoning_content;
 							const textmoderation = json?.prompt_filter_results;
 
-							if (delta) {
+							if (delta || reasoning_content) {
 								remainText += delta;
+								reasoningContent += reasoning_content;
 							}
 
 							if (
@@ -389,6 +396,7 @@ export class ChatGPTApi implements LLMApi {
 				clearTimeout(requestTimeoutId);
 
 				const resJson = await res.json();
+				const reasoning = this.extractReasoningContent(resJson);
 				const message = this.extractMessage(resJson);
 				options.onFinish(message);
 			}

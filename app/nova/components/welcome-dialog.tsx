@@ -33,7 +33,7 @@ export function WelcomeDialog() {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-[1400px]">
 				<DialogHeader>
-					<DialogTitle>欢迎使用 Boss Mod</DialogTitle>
+					<DialogTitle>欢迎使用 灵珑 NOVA 模式</DialogTitle>
 					<DialogDescription className="space-y-3 pt-3">
 						<p className="rounded-md bg-red-50 p-2 text-sm font-medium text-red-500 dark:bg-red-950/50">
 							⚠️ 请注意：使用此功能将消耗较多的对话次数

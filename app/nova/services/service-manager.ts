@@ -61,7 +61,7 @@ export class ServiceManager extends EventEmitter {
 
 	// 将 modelPreference 改为 static
 	private static _modelPreference: ModelPreference = {
-		planningModel: "deepseek-reasoner",
+		planningModel: "gemini-2.0-flash-thinking-exp",
 		memoryModel: "gpt-4o-mini",
 		actionModel: "gpt-4o-mini",
 	};

@@ -19,8 +19,14 @@ const MODEL_OPTIONS = [
 	{ value: "doubao-pro-32k" as ModelType, label: "豆包Pro-32k" },
 	{ value: "deepseek-chat" as ModelType, label: "DeepSeek" },
 	{ value: "deepseek-reasoner" as ModelType, label: "DeepSeek-R1" },
+	{ value: "gemini-2.0-flash-exp" as ModelType, label: "gemini-2.0-flash-exp" },
+	{
+		value: "gemini-2.0-flash-thinking-exp" as ModelType,
+		label: "gemini-2.0-flash-thinking-exp",
+	},
+	{ value: "gemini-2.0-pro-exp" as ModelType, label: "gemini-2.0-pro-exp" },
+	{ value: "qwen-2.5" as ModelType, label: "Qwen-2.5-vl" },
 ] as const;
-
 export function ModelSelector() {
 	const [modelPreference, setModelPreference] = useState(
 		serviceManager.modelPreference,

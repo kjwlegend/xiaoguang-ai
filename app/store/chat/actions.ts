@@ -284,7 +284,7 @@ export const createChatActions = (
 			);
 
 			// 发送函数回调
-			const onUpdateCallback = (message: string) => {
+			const onUpdateCallback = (message: string, reasoningContent?: string) => {
 				botMessage.content = message;
 				botMessage.lastUpdateTime = Date.now();
 				store.updateSession(
