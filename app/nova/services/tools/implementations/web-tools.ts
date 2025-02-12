@@ -60,17 +60,9 @@ export const googleSearchTool: Tool = {
 				throw new Error(data.error || "Failed to perform search");
 			}
 
-			// 获取前3个结果的详细内容
-			const enrichedResults: SearchResult[] = [];
-			const maxResultsToFetch = Math.min(3, data.results.length);
-
-			for (let i = 0; i < maxResultsToFetch; i++) {
-				//
-			}
-
 			return {
 				...data,
-				results: enrichedResults,
+				results: data.results,
 			};
 		} catch (error) {
 			console.error("[GoogleSearch] Error:", error);

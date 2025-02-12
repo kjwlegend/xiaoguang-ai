@@ -1,10 +1,10 @@
-import { OpenAIService } from "@/app/services/llm/service";
+import { LLMService } from "@/app/services/llm/service";
 import { getServerSideConfig } from "@/app/config/server";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
 	const config = getServerSideConfig();
-	const llmService = new OpenAIService(
+	const llmService = new LLMService(
 		process.env.OPENAI_API_KEY || "",
 		config.baseUrl + "/v1" || "",
 	);

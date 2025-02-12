@@ -1,4 +1,5 @@
-import { LLMService, ModelType } from "@/app/services/llm/types";
+import { LLMService } from "@/app/services/llm/types";
+import { ModelType } from "@/app/services/llm/types";
 import { MemoryService } from "../memory/types";
 import { Task } from "../tasks/types";
 import { Tool } from "../tools/types";

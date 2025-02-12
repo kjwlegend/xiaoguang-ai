@@ -4,17 +4,22 @@ import {
 	type LLMResponse,
 	type LLMService,
 } from "./types";
+import { fetchEventSource } from "@fortaine/fetch-event-source";
 
 export class ClientLLMService implements LLMService {
+	private getHeaders() {
+		return {
+			"Content-Type": "application/json",
+		};
+	}
+
 	async chat(
 		messages: Message[],
 		config?: Partial<LLMConfig>,
 	): Promise<LLMResponse> {
 		const response = await fetch("/api/llm", {
 			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-			},
+			headers: this.getHeaders(),
 			body: JSON.stringify({ messages, config }),
 		});
 
@@ -22,19 +27,26 @@ export class ClientLLMService implements LLMService {
 			throw new Error("Failed to chat with LLM");
 		}
 
-		return response.json();
+		const data = await response.json();
+		return {
+			content: data.content || "",
+			reasoning_content: data.reasoning_content || "",
+			functionCall: data.functionCall,
+			usage: data.usage,
+		};
 	}
 
 	async *stream(
 		messages: Message[],
 		config?: Partial<LLMConfig>,
 	): AsyncIterableIterator<LLMResponse> {
-		const response = await fetch("/api/llm/stream", {
+		const response = await fetch("/api/llm", {
 			method: "POST",
 			headers: {
-				"Content-Type": "application/json",
+				...this.getHeaders(),
+				Accept: "text/event-stream",
 			},
-			body: JSON.stringify({ messages, config }),
+			body: JSON.stringify({ messages, config: { ...config, stream: true } }),
 		});
 
 		if (!response.ok) {
@@ -56,26 +68,46 @@ export class ClientLLMService implements LLMService {
 
 				buffer += decoder.decode(value, { stream: true });
 				const lines = buffer.split("\n");
-
-				// Process all complete lines except the last one
-				buffer = lines.pop() || "";
+				buffer = lines.pop() || ""; // Keep the last incomplete line in buffer
 
 				for (const line of lines) {
-					const trimmedLine = line.trim();
-					if (!trimmedLine || trimmedLine === "data: [DONE]") continue;
+					if (!line.trim() || line.startsWith(":")) continue;
 
-					if (trimmedLine.startsWith("data: ")) {
-						try {
-							const json = JSON.parse(trimmedLine.slice(6));
-							yield json as LLMResponse;
-						} catch (e) {
-							console.error("Failed to parse JSON:", trimmedLine);
-						}
+					const data = line.replace(/^data: /, "").trim();
+					if (data === "[DONE]") return;
+
+					try {
+						const parsed = JSON.parse(data);
+						yield {
+							content: parsed.content || "",
+							reasoning_content: parsed.reasoning_content || "",
+							functionCall: parsed.functionCall
+								? {
+										name: parsed.functionCall.name || "",
+										arguments: parsed.functionCall.arguments || {},
+									}
+								: undefined,
+						} as LLMResponse;
+					} catch (e) {
+						console.error("Failed to parse SSE message", e);
 					}
 				}
 			}
 		} finally {
 			reader.releaseLock();
 		}
+	}
+
+	async models(): Promise<string[]> {
+		const response = await fetch("/api/llm/models", {
+			method: "GET",
+			headers: this.getHeaders(),
+		});
+
+		if (!response.ok) {
+			throw new Error("Failed to fetch models");
+		}
+
+		return response.json();
 	}
 }

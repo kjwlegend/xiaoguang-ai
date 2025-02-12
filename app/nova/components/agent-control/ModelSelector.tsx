@@ -25,7 +25,7 @@ const MODEL_OPTIONS = [
 		label: "gemini-2.0-flash-thinking-exp",
 	},
 	{ value: "gemini-2.0-pro-exp" as ModelType, label: "gemini-2.0-pro-exp" },
-	{ value: "qwen-2.5" as ModelType, label: "Qwen-2.5-vl" },
+	{ value: "qwen-2.5-vl" as ModelType, label: "Qwen-2.5-vl" },
 ] as const;
 export function ModelSelector() {
 	const [modelPreference, setModelPreference] = useState(
