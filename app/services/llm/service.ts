@@ -53,7 +53,8 @@ export class LLMService {
 
 		return {
 			content: response.choices[0]?.message?.content || "",
-			reasoning_content: response.choices[0]?.message?.reasoning_content || "",
+			reasoning_content:
+				(response.choices[0]?.message as any)?.reasoning_content || "",
 			functionCall: functionCall
 				? {
 						name: functionCall.name,
@@ -100,7 +101,7 @@ export class LLMService {
 		for await (const chunk of stream) {
 			const content = chunk.choices[0]?.delta?.content || "";
 			const reasoning_content =
-				chunk.choices[0]?.delta?.reasoning_content || "";
+				(chunk.choices[0]?.delta as any)?.reasoning_content || "";
 			const toolCall = chunk.choices[0]?.delta?.tool_calls?.[0];
 
 			yield {

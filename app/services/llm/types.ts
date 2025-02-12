@@ -1,4 +1,7 @@
-import { ChatCompletionMessageParam } from "openai/resources";
+import {
+	ChatCompletionMessageParam,
+	ChatCompletionMessage,
+} from "openai/resources";
 
 // 定义模型类型
 export type ModelType =

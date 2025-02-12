@@ -76,7 +76,7 @@ export function WelcomeDialog() {
 							<ul className="list-decimal space-y-1 pl-4">
 								<li>在中间面板输入目标和背景信息</li>
 								<li>系统会进行任务拆解，请选择并批准要执行的任务</li>
-								<li>在左侧面板的系统状态区域点击"开始执行"</li>
+								<li>在左侧面板的系统状态区域点击&ldquo;开始执行&rdquo;</li>
 								<li>在中间的行动面板点击具体行动，查看执行细节</li>
 							</ul>
 							<Image

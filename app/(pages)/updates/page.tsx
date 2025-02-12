@@ -89,8 +89,12 @@ export default function UpdatesPage() {
 							className="relative"
 						>
 							<blockquote className="space-y-2 italic text-muted-foreground">
-								<p className="text-lg">"在路上，永远年轻，永远热泪盈眶..."</p>
-								<footer className="text-sm">——杰克·凯鲁亚克《在路上》</footer>
+								<p className="text-lg">
+									&ldquo;在路上，永远年轻，永远热泪盈眶...&rdquo;
+								</p>
+								<footer className="text-sm">
+									&mdash;&mdash;杰克&middot;凯鲁亚克《在路上》
+								</footer>
 							</blockquote>
 						</motion.div>
 					</div>
