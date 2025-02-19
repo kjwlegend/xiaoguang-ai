@@ -53,12 +53,44 @@ export class ExecutionContextManager extends EventEmitter {
 		const persistedContext = await this.loadPersistedContext();
 
 		if (persistedContext) {
-			this.context = persistedContext;
-			this.emit("context:loaded", this.context);
+			// 检查 goal 是否发生变化
+			if (persistedContext.goal !== workspace.goal) {
+				// goal 已变更，使用新的 workspace 数据创建上下文
+				this.context = {
+					...persistedContext, // 保留其他持久化数据
+					goal: workspace.goal,
+					projectId: workspace.projectId,
+					taskSummary: workspace.taskSummary,
+					constraints: workspace.constraints,
+					// 重置执行相关状态
+					isExecuting: false,
+					tasks: {
+						current: {} as ExecutionTask,
+						history: [], // 可以选择是否保留历史记录
+					},
+					state: {
+						status: "pending",
+						startTime: Date.now(),
+						taskExecutions: {},
+					},
+				};
+
+				// 持久化更新后的上下文
+				await this.persistContext(this.context);
+				this.emit("context:updated", {
+					previous: persistedContext,
+					current: this.context,
+					reason: "goal_changed",
+				});
+			} else {
+				// goal 未变化，使用持久化的上下文
+				this.context = persistedContext;
+				this.emit("context:loaded", this.context);
+			}
 			return this.context;
 		}
 
-		// 如果没有持久化的上下文,创建新的
+		// 如果没有持久化的上下文，创建新的
 		this.context = {
 			goal: workspace.goal,
 			projectId: workspace.projectId,

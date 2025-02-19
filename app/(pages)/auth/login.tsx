@@ -9,7 +9,7 @@ import { User } from "@/app/store";
 import { useUserStore } from "@/app/store";
 import { useChatStore } from "@/app/store/chat/index";
 
-import PasswordResetModal from "./PasswordResetModal";
+import { PasswordResetModal } from "./PasswordResetModal";
 import { query } from "express";
 // 登录页面
 
@@ -135,11 +135,7 @@ export default function Login() {
 					忘记密码?
 				</Button>
 
-				{/* 重置密码的model */}
-				<PasswordResetModal
-					visible={showResetPassword}
-					onCancel={handleCancel}
-				/>
+				<PasswordResetModal open={showResetPassword} onClose={handleCancel} />
 			</Form.Item>
 
 			{contextHolder}

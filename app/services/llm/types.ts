@@ -1,3 +1,8 @@
+import {
+	ChatCompletionMessageParam,
+	ChatCompletionMessage,
+} from "openai/resources";
+
 // 定义模型类型
 export type ModelType =
 	| "gpt-4o"
@@ -8,13 +13,13 @@ export type ModelType =
 	| "gemini-2.0-flash-exp" // 添加 Gemini 模型
 	| "gemini-2.0-flash-thinking-exp"
 	| "gemini-2.0-pro-exp"
-	| "qwen-2.5"; // 添加 阿里 模型
+	| "qwen-2.5-vl"; // 添加 阿里 模型
 
 export interface Message {
-	role: "system" | "user" | "assistant" | "function";
+	role: ChatCompletionMessageParam["role"];
 	content: string;
 	name?: string;
-	functionCall?: {
+	function_call?: {
 		name: string;
 		arguments: string;
 	};
@@ -48,6 +53,7 @@ export interface LLMConfig {
 
 export interface LLMResponse {
 	content: string;
+	reasoning_content?: string;
 	functionCall?: {
 		name: string;
 		arguments: Record<string, any>;

@@ -235,7 +235,7 @@ export const DEFAULT_MODELS = [
 		provider: "阿里",
 		models: [
 			{
-				key: "qwen-2.5",
+				key: "qwen-2.5-vl",
 				name: "qwen-2.5-vl",
 				displayName: "Qwen-2.5-vl",
 				available: true,

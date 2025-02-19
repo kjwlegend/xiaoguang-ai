@@ -1,24 +1,57 @@
-import { OpenAIService } from "@/app/services/llm/service";
-import { getServerSideConfig } from "@/app/config/server";
-import { NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { LLMService } from "@/app/services/llm/service";
+import { LLMResponse } from "@/app/services/llm/types";
 
-export async function POST(request: Request) {
+const llmService = new LLMService(
+	process.env.BASE_URL!,
+	process.env.OPENAI_API_KEY!,
+);
+
+export async function POST(req: NextRequest) {
 	try {
-		const config = getServerSideConfig();
+		const { messages, config } = await req.json();
 
-		const llmService = new OpenAIService(
-			process.env.OPENAI_API_KEY || "",
-			config.baseUrl + "/v1" || "",
-		);
+		if (config?.stream) {
+			const stream = llmService.stream(messages, config);
+			return new Response(await streamToResponse(stream), {
+				headers: {
+					"Content-Type": "text/event-stream",
+					"Cache-Control": "no-cache",
+					Connection: "keep-alive",
+				},
+			});
+		}
 
-		const { messages, config: llmConfig } = await request.json();
-		const response = await llmService.chat(messages, llmConfig);
+		const response = await llmService.chat(messages, config);
+		if (!response) {
+			throw new Error("Empty response from LLM service");
+		}
 
-		return NextResponse.json(response);
+		return Response.json(response);
 	} catch (error) {
-		return NextResponse.json(
-			{ error: "Failed to process request", message: error },
+		console.error("[LLM Error]", error);
+		return Response.json(
+			{ error: "Failed to process LLM request" },
 			{ status: 500 },
 		);
 	}
+}
+
+async function streamToResponse(
+	stream: AsyncIterableIterator<LLMResponse>,
+): Promise<ReadableStream> {
+	return new ReadableStream({
+		async start(controller) {
+			try {
+				for await (const chunk of stream) {
+					const data = `data: ${JSON.stringify(chunk)}\n\n`;
+					controller.enqueue(new TextEncoder().encode(data));
+				}
+				controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
+				controller.close();
+			} catch (error) {
+				controller.error(error);
+			}
+		},
+	});
 }

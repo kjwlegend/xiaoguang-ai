@@ -1,6 +1,7 @@
 import type { PlanningContext, PlanningTask } from "../types";
 import type { PlanningResult } from "../types";
-import type { LLMService, ModelType } from "@/app/services/llm/types";
+import { LLMService } from "@/app/services/llm/types";
+import { ModelType } from "@/app/services/llm/types";
 import { PlanGenerationError } from "../errors";
 import {
 	validatePlanningContext,
@@ -80,20 +81,37 @@ export class PlanGenerator extends BaseService implements IPlanGenerator {
 		// 第一步：获取分析结果（普通文本格式）
 		const analysisPrompt = this.buildAnalysisPrompt(context);
 		let analysis = "";
+		let reasoning = "";
+
 		for await (const chunk of this.llmService.stream(
 			[{ role: "user", content: analysisPrompt }],
 			{ model: this.planningModel },
 		)) {
-			analysis += chunk.content;
-			onAnalysisChunk?.(chunk.content);
+			// 如果有推理内容，先添加推理
+			if (chunk.reasoning_content) {
+				reasoning += chunk.reasoning_content;
+				// 可以选择是否要将推理内容也传递给回调
+				onAnalysisChunk?.(`${chunk.reasoning_content}`);
+			}
+
+			// 添加主要内容
+			if (chunk.content) {
+				analysis += chunk.content;
+				onAnalysisChunk?.(chunk.content);
+			}
 		}
 
-		console.log("Final analysis:", analysis);
+		// 如果有推理内容，可以将其添加到最终分析中
+		const finalAnalysis = reasoning
+			? `Reasoning:\n${reasoning}\n\nAnalysis:\n${analysis}`
+			: analysis;
+
+		console.log("Final analysis:", finalAnalysis);
 
 		// 第二步：基于分析生成具体任务
 		const taskGenerationPrompt = this.buildTaskGenerationPrompt(
 			context,
-			analysis,
+			finalAnalysis,
 		);
 		const taskResponse = await this.llmService.chat(
 			[{ role: "user", content: taskGenerationPrompt }],
@@ -108,7 +126,7 @@ export class PlanGenerator extends BaseService implements IPlanGenerator {
 			model_name: this.planningModel,
 			type: "plan",
 			query: context.goal + "\n" + JSON.stringify(context.constraints, null, 2),
-			response: analysis + "\n" + JSON.stringify(tasks, null, 2),
+			response: finalAnalysis + "\n" + JSON.stringify(tasks, null, 2),
 		});
 
 		console.log("res", res);

@@ -32,6 +32,9 @@ const appnamespace = AppMapping.user;
 
 export const register = api(appnamespace, "/register/");
 export const login = api(appnamespace, "/login/");
-export const resetPasswordapi = api(appnamespace, "/reset-password/");
-export const changePasswordapi = api(appnamespace, "/reset-password-confirm/");
+export const generatePasswordResetCode = api(
+	appnamespace,
+	"/generate-password-reset-code/",
+);
+export const resetPassword = api(appnamespace, "/reset-password/");
 export const logout = api(appnamespace, "/logout/");

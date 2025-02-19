@@ -5,8 +5,7 @@ import type { MemoryService, TaskMemory } from "./memory/types";
 import type { OutputService } from "./output/types";
 import type { WorkspaceManager } from "./workspace/manager";
 
-import { LLMService, ModelType } from "@/app/services/llm/types";
-import { OpenAIService } from "@/app/services/llm/service";
+import { ModelType } from "@/app/services/llm/types";
 // 服务实现导入
 import { memoryService } from "./memory";
 import { storage } from "./storage/indexed-db";
@@ -22,9 +21,11 @@ import { PlanningService } from "./planning/planning-service";
 // 类型导入（用于类型注解）
 import type { Task, TaskEventMap } from "./tasks/types";
 import type { ExecutionMetadata } from "./tasks/types";
-import { ClientLLMService } from "@/app/services/llm/client-service";
 import { EVENTS } from "./planning/constants";
 import { User } from "@/app/store";
+
+import { ClientLLMService } from "@/app/services/llm/client-service";
+import { LLMService } from "@/app/services/llm/types";
 
 export interface ModelPreference {
 	planningModel: ModelType;
