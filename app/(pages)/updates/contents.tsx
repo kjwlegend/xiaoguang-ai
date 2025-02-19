@@ -1220,4 +1220,10 @@ export const items: UpdateItem[] = [
 			</>
 		),
 	},
+
+	{
+		date: "2025-02-19",
+		type: "Fix",
+		children: "4.0.1： 修复了多智能体模式下无法显示历史对话的bug",
+	},
 ];

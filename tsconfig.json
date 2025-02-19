@@ -32,6 +32,6 @@
 		"app/(chat-pages)/multi-agents/hooks/useMultipleAgentsHook.ts",
 		"**/*.test.ts",
 		"**/*.test.tsx"
-	],
+, "app/(pages)/updates/contents.tss"	],
 	"exclude": ["node_modules"]
 }

@@ -64,9 +64,29 @@ export function MultiAgentChatbody() {
 
 		// 只有当最新消息不同时才更新
 		if (lastDisplayMessage?.id !== lastActualMessage?.id) {
-			setDisplayMessages(
-				messages.slice(-Math.max(displayMessages.length, CHAT_PAGE_SIZE)),
+			// 找到当前显示的第一条消息在完整消息列表中的索引
+			const firstDisplayMessageIndex = messages.findIndex(
+				(msg) => msg.id === displayMessages[0]?.id,
 			);
+
+			// 找到最后一条显示消息的索引
+			const lastDisplayMessageIndex = messages.findIndex(
+				(msg) => msg.id === lastDisplayMessage?.id,
+			);
+
+			if (firstDisplayMessageIndex !== -1 && lastDisplayMessageIndex !== -1) {
+				// 保持当前显示范围，并添加新消息
+				const updatedMessages = messages.slice(
+					firstDisplayMessageIndex,
+					messages.length,
+				);
+				setDisplayMessages(updatedMessages);
+			} else {
+				// 如果找不到对应的消息（可能是会话切换），则显示最新的消息
+				setDisplayMessages(
+					messages.slice(-Math.max(displayMessages.length, CHAT_PAGE_SIZE)),
+				);
+			}
 		}
 	}, [messages?.length]); // 只在消息数量改变时触发
 
@@ -85,26 +105,30 @@ export function MultiAgentChatbody() {
 
 		setIsLoading(true);
 		try {
-			const currentLength = displayMessages.length;
+			// 找到当前显示的第一条消息在完整消息列表中的索引
+			const firstDisplayMessageIndex = session.messages.findIndex(
+				(msg) => msg.id === displayMessages[0]?.id,
+			);
+
+			if (firstDisplayMessageIndex === -1) return;
+
+			// 计算新消息的起始索引，确保不会小于0
+			const startIndex = Math.max(0, firstDisplayMessageIndex - CHAT_PAGE_SIZE);
+
+			// 获取更早的消息
 			const newMessages = session.messages.slice(
-				Math.max(0, session.messages.length - currentLength - CHAT_PAGE_SIZE),
-				session.messages.length - currentLength,
+				startIndex,
+				firstDisplayMessageIndex,
 			);
 
-			setDisplayMessages((prevMessages) => {
-				const uniqueMessages = newMessages.filter(
-					(msg) => !prevMessages.some((prevMsg) => prevMsg.id === msg.id),
-				);
-				return [...uniqueMessages, ...prevMessages];
-			});
+			setDisplayMessages((prevMessages) => [...newMessages, ...prevMessages]);
 
-			setHasNextPage(
-				session.messages.length > currentLength + newMessages.length,
-			);
+			// 更新是否还有更多历史消息
+			setHasNextPage(startIndex > 0);
 		} finally {
 			setIsLoading(false);
 		}
-	}, [session?.messages?.length, displayMessages.length, hasNextPage]);
+	}, [session?.messages, displayMessages, hasNextPage]);
 
 	useEffect(() => {
 		if (autoScroll && chatBodyRef.current) {
