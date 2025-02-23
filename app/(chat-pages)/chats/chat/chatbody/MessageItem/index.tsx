@@ -21,6 +21,7 @@ import { useSessions } from "../../hooks/useChatContext";
 import { useAppConfig, useUserStore } from "@/app/store";
 import { useWorkflowStore } from "@/app/store/workflow";
 import { LAST_INPUT_KEY } from "@/app/constant";
+import MessageReasoningContent from "./MessageReasoningContent";
 
 interface MessageItemProps {
 	message: ChatMessage;
@@ -54,6 +55,7 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, i }) => {
 	};
 
 	const messageText = getMessageTextContent(message);
+	const reasoningContent = message.reasoning_content;
 	const isUser = message.role === "user";
 	const showTyping = message.preview || message.streaming;
 	const mjstatus = message.mjstatus;
@@ -72,7 +74,6 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, i }) => {
 				content={messageText}
 				isLoading={!!(showTyping && messageText.length === 0 && !isUser)}
 				isUser={isUser}
-				fontSize={config.fontSize}
 				onRightClick={(e) => onRightClick(e, message)}
 				onDoubleClick={() => setUserInput(messageText)}
 			/>
@@ -112,19 +113,15 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, i }) => {
 					)}
 
 					{isUser && !message && <Loading3QuartersOutlined spin={true} />}
-
+					{message.reasoning_content && (
+						<MessageReasoningContent
+							reasoningContent={message.reasoning_content}
+						/>
+					)}
 					{message.toolMessages && (
 						<MessageToolContent toolMessages={message.toolMessages} />
 					)}
 
-					{/* <MessageContent
-						content={messageText}
-						isLoading={!!(showTyping && messageText.length === 0 && !isUser)}
-						isUser={isUser}
-						fontSize={config.fontSize}
-						onRightClick={(e) => onRightClick(e, message)}
-						onDoubleClick={() => setUserInput(messageText)}
-					/> */}
 					{messageContent}
 					{message.fileInfos && (
 						<MessageFileContent fileInfos={message.fileInfos} />

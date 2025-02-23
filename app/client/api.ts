@@ -38,6 +38,7 @@ export interface MultimodalContent {
 export interface RequestMessage {
 	role: MessageRole;
 	content: string | MultimodalContent[];
+
 	fileInfos?: FileInfo[];
 }
 

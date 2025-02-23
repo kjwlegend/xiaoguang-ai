@@ -41,7 +41,7 @@ export async function auth(req: NextRequest) {
 	if (!verification.isValid) {
 		return {
 			error: true,
-			msg: "请重新登录",
+			msg: "账号已过期，请重新登录",
 			status: 401,
 		};
 	}

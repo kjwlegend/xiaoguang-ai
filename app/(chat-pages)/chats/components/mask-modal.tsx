@@ -306,24 +306,19 @@ export function MaskConfig(props: {
 	mask: Mask;
 	updateMask: Updater<Mask>;
 	session: sessionConfig;
-	onSave: (sessionData: sessionConfig) => void; // 新增的回调函数
+	onSave: (sessionData: sessionConfig) => void;
 	extraListItems?: JSX.Element;
 	readonly?: boolean;
 	shouldSyncFromGlobal?: boolean;
 }) {
 	const isMobileScreen = useMobileScreen();
 	const [tabPosition, setTabPosition] = useState<TabPosition>("left");
-
 	const allModels = useAllModels();
 	const [sessionData, setSessionData] = useState<sessionConfig>(props.session);
 
 	useEffect(() => {
 		setSessionData(props.session);
 	}, [props.session]);
-
-	// useEffect(() => {
-	// 	console.log("sessionData updated:", sessionData);
-	// }, [sessionData]);
 
 	useEffect(() => {
 		props.onSave(sessionData);
@@ -336,11 +331,29 @@ export function MaskConfig(props: {
 	const updateConfig = (updater: (config: ModelConfig) => void) => {
 		if (props.readonly) return;
 
-		const config = { ...props.mask.modelConfig };
-		updater(config);
+		// 创建新的配置对象
+		const newConfig = { ...sessionData.mask.modelConfig };
+		console.log("updateConfig: creating new config", newConfig);
+
+		// 应用更新
+		updater(newConfig);
+
+		// 更新 sessionData
+		setSessionData((prev) => ({
+			...prev,
+			mask: {
+				...prev.mask,
+				modelConfig: newConfig,
+				syncGlobalConfig: false,
+			},
+		}));
+
+		// 通知父组件
 		props.updateMask((mask) => {
-			mask.modelConfig = config;
-			mask.syncGlobalConfig = false;
+			Object.assign(mask, {
+				modelConfig: newConfig,
+				syncGlobalConfig: false,
+			});
 		});
 	};
 
@@ -464,7 +477,7 @@ export function MaskConfig(props: {
 	const AdvanceSetting = (
 		<List>
 			<ModelConfigList
-				modelConfig={{ ...props.mask.modelConfig }}
+				modelConfig={{ ...sessionData.mask.modelConfig }}
 				updateConfig={updateConfig}
 			/>
 			{props.extraListItems}

@@ -108,45 +108,27 @@ export function handleChatCallbacks(
 	botMessage: ChatMessage,
 	userMessage: ChatMessage,
 	session: ChatSession,
-	onUpdateCallback?: (message: string) => void,
+	onUpdateCallback?: (message: string, reasoningContent?: string) => void,
 	onToolUpdateCallback?: (toolName: string, toolInput: string) => void,
-	onFinishCallback?: (message: string) => void,
+	onFinishCallback?: (message: string, reasoningContent?: string) => void,
 ) {
-	const config = useAppConfig.getState();
-	const pluginConfig = config.pluginConfig;
 	const allPlugins = usePluginStore.getState().getAll();
-	const chatStoreState = useChatStore.getState();
-	const user = useUserStore.getState().user;
 
 	return {
 		onUpdate: (message: string, reasoningContent?: string) => {
+			// 设置消息为流式传输状态
 			botMessage.streaming = true;
 
-			console.log("onUpdateCallback: ", message);
+			// 更新消息对象
+			Object.assign(botMessage, {
+				streaming: true,
+				reasoning_content: reasoningContent,
+				content: reasoningContent + message, // 保持内容的连接顺序
+				lastUpdateTime: Date.now(),
+			});
 
-			if (reasoningContent) {
-				// 创建新的消息对象以确保引用变化
-				Object.assign(botMessage, {
-					streaming: true,
-					content: reasoningContent,
-					lastUpdateTime: Date.now(),
-				});
-
-				if (onUpdateCallback) {
-					onUpdateCallback(reasoningContent);
-				}
-			}
-			if (message) {
-				// 创建新的消息对象以确保引用变化
-				Object.assign(botMessage, {
-					streaming: true,
-					content: reasoningContent + message,
-					lastUpdateTime: Date.now(),
-				});
-
-				if (onUpdateCallback) {
-					onUpdateCallback(message);
-				}
+			if (onUpdateCallback) {
+				onUpdateCallback(message, reasoningContent);
 			}
 		},
 		onToolUpdate: (
@@ -194,14 +176,17 @@ export function handleChatCallbacks(
 				onToolUpdateCallback(toolName, toolInput);
 			}
 		},
-		onFinish: (message: string) => {
+		onFinish: (message: string, reasoningContent?: string) => {
 			if (message) {
 				botMessage.content = message;
 				botMessage.streaming = false;
 			}
+			if (reasoningContent) {
+				botMessage.reasoning_content = reasoningContent;
+			}
 			ChatControllerPool.remove(session.id, botMessage.id);
 			if (onFinishCallback) {
-				onFinishCallback(message);
+				onFinishCallback(message, reasoningContent);
 			}
 		},
 		onError: (error: Error) => {

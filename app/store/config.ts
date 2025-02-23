@@ -51,7 +51,7 @@ export const DEFAULT_CONFIG = {
 		presence_penalty: 0.2,
 		frequency_penalty: 0.3,
 		sendMemory: true,
-		historyMessageCount: 5,
+		historyMessageCount: 12,
 		compressMessageLengthThreshold: 3000,
 		template: DEFAULT_INPUT_TEMPLATE,
 		enableInjectSystemPrompts: true,

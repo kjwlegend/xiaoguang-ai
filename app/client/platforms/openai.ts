@@ -35,6 +35,7 @@ import {
 	getMessageImages,
 	isVisionModel,
 } from "@/app/utils";
+import { cryptoUtils } from "@/app/utils/crypto";
 
 export interface OpenAIListModelResponse {
 	object: string;
@@ -207,13 +208,16 @@ export class ChatGPTApi implements LLMApi {
 
 	async chat(options: ChatOptions) {
 		const balance = CheckUserBalance();
+		if (balance.error) {
+			options.onFinish?.(balance.msg ?? "余额不足, 请充值");
+			return;
+		}
+
 		const visionModel = isVisionModel(options.config.model);
 		const messages = options.messages.map((v) => ({
 			role: v.role,
 			content: visionModel ? v.content : getMessageTextContent(v),
 		}));
-
-		console.log("visionModel", visionModel);
 
 		const modelConfig = {
 			...useAppConfig.getState().modelConfig,
@@ -223,186 +227,152 @@ export class ChatGPTApi implements LLMApi {
 			},
 		};
 
-		const requestPayload: RequestPayload = {
-			messages,
-			stream: options.config.stream,
+		// 构建请求配置
+		const config = {
 			model: modelConfig.model,
 			temperature: modelConfig.temperature,
 			presence_penalty: modelConfig.presence_penalty,
 			frequency_penalty: modelConfig.frequency_penalty,
 			top_p: modelConfig.top_p,
+			stream: options.config.stream,
 			include_reasoning: true,
+			max_tokens: Math.max(modelConfig.max_tokens, 16000),
 		};
 
-		// add max_tokens to vision model
+		// 如果是视觉模型，添加max_tokens
 		if (visionModel && modelConfig.model.includes("preview")) {
-			requestPayload["max_tokens"] = Math.max(modelConfig.max_tokens, 4000);
+			config["max_tokens"] = Math.max(modelConfig.max_tokens, 4000);
 		}
 
-		console.log("[Request] openai payload: ", requestPayload);
-
-		const shouldStream = !!options.config.stream;
 		const controller = new AbortController();
 		options.onController?.(controller);
 
-		try {
-			const chatPath = this.path(OpenaiPath.ChatPath, modelConfig.model);
-			const chatPayload = {
-				method: "POST",
-				body: JSON.stringify(requestPayload),
-				signal: controller.signal,
-				headers: getHeaders(),
-			};
+		const encrypted = cryptoUtils.encrypt({ messages, config });
 
-			// make a fetch request
+		try {
 			const requestTimeoutId = setTimeout(
 				() => controller.abort(),
 				REQUEST_TIMEOUT_MS,
 			);
 
-			if (shouldStream) {
+			if (options.config.stream) {
 				let responseText = "";
-				let remainText = "";
 				let reasoningContent = "";
 				let finished = false;
-				if (balance.error) {
-					options.onFinish(balance.msg ?? "余额不足, 请充值");
-					finished = true;
-				}
-
-				// animate response to make it looks smooth
-				function animateResponseText() {
-					if (finished || controller.signal.aborted) {
-						responseText += remainText;
-						console.log("[Response Animation] finished");
-						if (responseText?.length === 0) {
-							options.onError?.(new Error("empty response from server"));
-						}
-						return;
-					}
-
-					if (remainText.length > 0) {
-						const fetchCount = Math.max(1, Math.round(remainText.length / 20));
-						const fetchText = remainText.slice(0, fetchCount);
-						responseText += fetchText;
-						reasoningContent += fetchText;
-						// console.log("[Response Animation] fetch", fetchText);
-						remainText = remainText.slice(fetchCount);
-						options.onUpdate?.(responseText, reasoningContent);
-					}
-
-					requestAnimationFrame(animateResponseText);
-				}
-
-				// start animaion
-				animateResponseText();
 
 				const finish = () => {
 					if (!finished) {
 						finished = true;
-						options.onFinish(responseText + remainText);
+						options.onFinish?.(responseText, reasoningContent);
 					}
 				};
 
 				controller.signal.onabort = finish;
-				fetchEventSource(chatPath, {
-					...chatPayload,
+
+				await fetchEventSource("/api/llm", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({ encrypted }),
+					signal: controller.signal,
 					async onopen(res) {
 						clearTimeout(requestTimeoutId);
-						const contentType = res.headers.get("content-type");
-						console.log(
-							"[OpenAI] request response content type: ",
-							contentType,
-						);
-
-						if (contentType?.startsWith("text/plain")) {
-							responseText = await res.clone().text();
-							return finish();
-						}
-
 						if (
 							!res.ok ||
-							!res.headers
-								.get("content-type")
-								?.startsWith(EventStreamContentType) ||
-							res.status !== 200
+							!res.headers.get("content-type")?.includes("text/event-stream")
 						) {
-							const responseTexts = [responseText];
-							let extraInfo = await res.clone().text();
-							try {
-								const resJson = await res.clone().json();
-								extraInfo = prettyObject(resJson);
-							} catch {}
-
-							if (res.status === 401) {
-								responseTexts.push(Locale.Error.Unauthorized);
-							}
-
-							if (extraInfo) {
-								responseTexts.push(extraInfo);
-							}
-
-							responseText = responseTexts.join("\n\n");
-
-							return finish();
+							const errorData = await res.json().catch(() => ({}));
+							throw new Error(
+								`Failed to connect: ${res.status} ${res.statusText} ${JSON.stringify(errorData)}`,
+							);
 						}
 					},
 					onmessage(msg) {
 						if (msg.data === "[DONE]" || finished) {
 							return finish();
 						}
-						const text = msg.data;
 						try {
-							const json = JSON.parse(text);
-							const choices = json.choices as Array<{
-								delta: { content: string; reasoning_content: string };
-							}>;
-							const delta = choices[0]?.delta?.content;
-							const reasoning_content = choices[0]?.delta?.reasoning_content;
-							const textmoderation = json?.prompt_filter_results;
+							const response = JSON.parse(msg.data);
 
-							if (delta || reasoning_content) {
-								remainText += delta;
-								reasoningContent += reasoning_content;
-							}
+							if ("choices" in response) {
+								// 旧格式
+								const choices = response.choices as Array<{
+									delta: { content: string; reasoning_content: string };
+								}>;
+								const delta = choices[0]?.delta?.content ?? "";
+								const reasoning = choices[0]?.delta?.reasoning_content ?? "";
 
-							if (
-								textmoderation &&
-								textmoderation.length > 0 &&
-								ServiceProvider.Azure
-							) {
-								const contentFilterResults =
-									textmoderation[0]?.content_filter_results;
-								console.log(
-									`[${ServiceProvider.Azure}] [Text Moderation] flagged categories result:`,
-									contentFilterResults,
-								);
+								if (delta) responseText += delta;
+								if (reasoning) reasoningContent += reasoning;
+
+								// 分别更新内容和推理
+								if (reasoning) {
+									options.onUpdate?.(responseText, reasoningContent);
+								} else if (delta) {
+									options.onUpdate?.(responseText, reasoningContent);
+								}
+							} else {
+								// 新格式
+								const content = response.content ?? "";
+								const reasoning = response.reasoning_content ?? "";
+
+								if (content) responseText += content;
+								if (reasoning) reasoningContent += reasoning;
+
+								// 分别更新内容和推理
+								if (reasoning) {
+									options.onUpdate?.(responseText, reasoningContent);
+								} else if (content) {
+									options.onUpdate?.(responseText, reasoningContent);
+								}
 							}
 						} catch (e) {
-							console.error("[Request] parse error", text, msg);
+							console.error("[Stream] parse error", e, msg.data);
 						}
 					},
 					onclose() {
+						console.log("[Stream] Connection closed");
 						finish();
 					},
 					onerror(e) {
+						console.error("[Stream] error", e);
 						options.onError?.(e);
 						throw e;
 					},
-					openWhenHidden: true,
 				});
 			} else {
-				const res = await fetch(chatPath, chatPayload);
-				clearTimeout(requestTimeoutId);
+				// 非流式请求
+				try {
+					const response = await fetch("/api/llm", {
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+						},
+						body: JSON.stringify({ encrypted }),
+						signal: controller.signal,
+					});
 
-				const resJson = await res.json();
-				const reasoning = this.extractReasoningContent(resJson);
-				const message = this.extractMessage(resJson);
-				options.onFinish(message);
+					clearTimeout(requestTimeoutId);
+
+					if (!response.ok) {
+						const errorData = await response.json().catch(() => ({}));
+						throw new Error(
+							`HTTP error! status: ${response.status}, details: ${JSON.stringify(errorData)}`,
+						);
+					}
+
+					const data = await response.json();
+					// 同时处理内容和推理
+					options.onFinish?.(data.content, data.reasoning_content);
+				} catch (error) {
+					console.error("[Chat] error", error);
+					options.onError?.(error as Error);
+				}
 			}
-		} catch (e) {
-			console.log("[Request] failed to make a chat request", e);
-			options.onError?.(e as Error);
+		} catch (error) {
+			console.error("[Chat] error", error);
+			options.onError?.(error as Error);
 		}
 	}
 

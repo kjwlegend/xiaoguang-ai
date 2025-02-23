@@ -99,7 +99,7 @@ export function ModelConfigList(props: {
 						<Slider
 							defaultValue={[props.modelConfig.max_tokens]}
 							min={100}
-							max={8000}
+							max={10000}
 							step={1000}
 							onValueChange={(value) => {
 								setSliderValues((prev) => ({ ...prev, max_tokens: value[0] }));
@@ -202,8 +202,8 @@ export function ModelConfigList(props: {
 						<Slider
 							defaultValue={[props.modelConfig.historyMessageCount]}
 							min={0}
-							max={64}
-							step={1}
+							max={30}
+							step={2}
 							onValueChange={(value) => {
 								setSliderValues((prev) => ({
 									...prev,

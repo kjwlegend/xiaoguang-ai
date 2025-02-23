@@ -549,14 +549,24 @@ export const useChatStore = createPersistStore(
 					});
 
 					// 发送函数回调
-					const onUpdateCallback = (message: string) => {
-						botMessage.content = message;
-						botMessage.lastUpdateTime = Date.now();
+					const onUpdateCallback = (
+						message: string,
+						reasoningContent?: string,
+					) => {
+						try {
+							botMessage.content = reasoningContent + message;
+							botMessage.lastUpdateTime = Date.now();
 
-						get().updateCurrentSession((session) => {
-							session.messages = session.messages.concat();
-							// console.log("onUpdateCallback", session.messages);
-						});
+							get().updateCurrentSession((session) => {
+								session.messages = session.messages.concat();
+							});
+
+							console.log("[Store onUpdateCallback] Update successful");
+						} catch (error) {
+							console.error("[Store onUpdateCallback] Error:", error);
+						}
+
+						console.log("[Store onUpdateCallback] END");
 					};
 
 					const onToolUpdateCallback = (
@@ -575,12 +585,15 @@ export const useChatStore = createPersistStore(
 						});
 					};
 
-					const onFinishCallback = async (message: string) => {
+					const onFinishCallback = async (
+						message: string,
+						reasoningContent?: string,
+					) => {
 						// updateSession(message);
 
 						// 其他需要在 onFinish 时执行的逻辑
 						const tokenCount = estimateTokenLength(message);
-						botMessage.content = message;
+						botMessage.content = reasoningContent + message;
 						get().updateCurrentSession((session) => {
 							session.messages = session.messages.concat();
 							// console.log("onUpdateCallback", session.messages);

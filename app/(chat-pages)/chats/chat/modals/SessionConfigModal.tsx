@@ -96,18 +96,6 @@ export function SessionConfigModal(props: {
 							handleSave();
 						}}
 					/>,
-
-					// <IconButton
-					// 	key="copy"
-					// 	icon={<CopyIcon />}
-					// 	bordered
-					// 	text={Locale.Chat.Config.SaveAs}
-					// 	onClick={() => {
-					// 		setTimeout(() => {
-					// 			maskStore.create(session.mask);
-					// 		}, 500);
-					// 	}}
-					// />,
 				]}
 			>
 				<MaskConfig
@@ -115,11 +103,6 @@ export function SessionConfigModal(props: {
 					updateMask={(updater) => {
 						const mask = { ...session.mask };
 						updater(mask);
-						// chatStore.updateSession(
-						// 	sessionId,
-						// 	(session) => (session.mask = mask),
-						// 	false,
-						// );
 					}}
 					session={session}
 					onSave={handleOnSave}

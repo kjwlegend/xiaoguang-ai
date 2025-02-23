@@ -114,48 +114,51 @@ const ChatIntro = () => {
 	);
 
 	return (
-		<Card className="w-full border-0 bg-gradient-to-b from-muted/30 to-background">
-			{contextHolder}
-			<CardContent className="p-3 sm:p-4">
-				<div className="flex items-start gap-3">
-					<Avatar className="h-10 w-10 shrink-0 ring-2 ring-primary/10 md:h-16 md:w-16">
-						<AvatarImage src={`${oss_base}/${agent.avatar}`} alt={agent.name} />
-						<AvatarFallback>{agent.name[0]}</AvatarFallback>
-					</Avatar>
-
-					<div className="min-w-0 flex-1 space-y-3">
-						{/* 描述区域 */}
-						<div className="space-y-2">
-							{agent.description && (
-								<div className="rounded-lg bg-primary/5 p-2.5 text-sm leading-relaxed text-foreground/80 sm:p-3">
-									{agent.description}
-								</div>
-							)}
-							{agent.intro && (
-								<div className="rounded-lg border border-border/50 bg-muted/50 p-2.5 text-sm leading-relaxed text-muted-foreground sm:p-3">
-									{agent.intro}
-								</div>
-							)}
-						</div>
-
-						{/* 快捷问题区域 */}
-						<div className="flex flex-wrap gap-2 sm:gap-2.5">
-							{quickQuestions.map((question, index) => (
-								<Button
-									key={index}
-									variant="secondary"
-									size="sm"
-									className="h-7 whitespace-nowrap border border-border/50 bg-background/60 text-xs hover:bg-primary/10 sm:h-8"
-									onClick={() => handleQuestionClick(question)}
-								>
-									{question}
-								</Button>
-							))}
+		<>
+			<Card className="mb-2 w-full border-b border-border/50 bg-background">
+				{contextHolder}
+				<CardContent className="p-3 sm:p-4">
+					<div className="flex items-start space-x-4">
+						<Avatar className="h-8 w-8 shrink-0 ring-2 ring-primary/10 md:h-12 md:w-12">
+							<AvatarImage
+								src={`${oss_base}/${agent.avatar}`}
+								alt={agent.name}
+							/>
+							<AvatarFallback>{agent.name[0]}</AvatarFallback>
+						</Avatar>
+						<div className="min-w-0 flex-1 space-y-3">
+							{/* 描述区域 */}
+							<div>
+								{agent.description && (
+									<div className="mt--1 text-sm leading-relaxed text-foreground/80 sm:p-2">
+										{agent.description}
+									</div>
+								)}
+								{agent.intro && (
+									<div className="rounded-lg border border-border/50 bg-muted/50 p-2 text-sm leading-relaxed text-muted-foreground sm:p-2">
+										{agent.intro}
+									</div>
+								)}
+							</div>
 						</div>
 					</div>
-				</div>
-			</CardContent>
-		</Card>
+				</CardContent>
+				{/* 快捷问题区域 */}
+			</Card>
+			<div className="mb-4 flex flex-wrap justify-end gap-2">
+				{quickQuestions.map((question, index) => (
+					<Button
+						key={index}
+						variant="outline"
+						className="h-8 text-xs"
+						size="sm"
+						onClick={() => handleQuestionClick(question)}
+					>
+						{question}
+					</Button>
+				))}
+			</div>
+		</>
 	);
 };
 

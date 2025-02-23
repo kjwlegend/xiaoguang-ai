@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import LoadingIcon from "@/app/icons/three-dots.svg";
 import React, { ComponentPropsWithoutRef } from "react";
+import { cn } from "@/lib/utils";
 
 interface MarkdownConfig {
 	// 主题配置
@@ -31,6 +32,14 @@ interface MarkdownConfig {
 		container?: string; // 容器样式
 		prose?: string; // prose 样式
 		code?: string; // 代码块样式
+		ul?: string;
+		ol?: string;
+		li?: string;
+		h1?: string;
+		h2?: string;
+		h3?: string;
+		h4?: string;
+		p?: string;
 	};
 	// 功能开关
 	features?: {
@@ -54,6 +63,20 @@ interface MarkdownConfig {
 		// 自定义包装模板
 		template?: (content: string) => string;
 	};
+}
+
+interface MarkdownTheme {
+	container?: string;
+	prose?: string;
+	code?: string;
+	ul?: string;
+	ol?: string;
+	li?: string;
+	h1?: string;
+	h2?: string;
+	h3?: string;
+	h4?: string;
+	p?: string;
 }
 
 export function Mermaid(props: { code: string }) {
@@ -269,13 +292,29 @@ function wrapWithCodeBlock(content: string, config?: MarkdownConfig): string {
 	return `${codeBlockStart}\n${processedContent}\n\`\`\``;
 }
 
-function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
+interface MarkdownComponentProps<T extends HTMLElement>
+	extends ComponentPropsWithoutRef<"div"> {
+	inline?: boolean;
+	className?: string;
+	children?: React.ReactNode;
+	config?: MarkdownConfig;
+}
+
+function MarkdownWrapper({
+	content,
+	imageBase64,
+	config,
+}: {
+	content: string;
+	imageBase64?: string;
+	config?: MarkdownConfig;
+}) {
 	const escapedContent = useMemo(() => {
-		return escapeBrackets(escapeDollarNumber(props.content));
-	}, [props.content]);
+		return escapeBrackets(escapeDollarNumber(content));
+	}, [content]);
 
 	return (
-		<div className="markdown-body" style={{ fontSize: "inherit" }}>
+		<div className="markdown-body">
 			<ReactMarkdown
 				remarkPlugins={[RemarkMath as any, RemarkGfm, RemarkBreaks]}
 				rehypePlugins={
@@ -292,22 +331,96 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 				}
 				components={{
 					pre: PreCode as any,
-					p: (pProps) => <p {...pProps} dir="auto" />,
+					h1: ({
+						children,
+						...props
+					}: MarkdownComponentProps<HTMLHeadingElement>) => (
+						<h1
+							{...props}
+							className={cn(
+								"my-4 text-2xl font-bold text-gray-900 dark:text-gray-100",
+								props.config?.theme?.h1,
+							)}
+						>
+							{children}
+						</h1>
+					),
+					h2: ({
+						children,
+						...props
+					}: MarkdownComponentProps<HTMLHeadingElement>) => (
+						<h2
+							{...props}
+							className={cn(
+								"my-3 text-xl font-bold text-gray-900 dark:text-gray-100",
+								props.config?.theme?.h2,
+							)}
+						>
+							{children}
+						</h2>
+					),
+					h3: ({
+						children,
+						...props
+					}: MarkdownComponentProps<HTMLHeadingElement>) => (
+						<h3
+							{...props}
+							className={cn(
+								"my-2 text-lg font-bold text-gray-900 dark:text-gray-100",
+								props.config?.theme?.h3,
+							)}
+						>
+							{children}
+						</h3>
+					),
+					p: ({
+						children,
+						...props
+					}: MarkdownComponentProps<HTMLParagraphElement>) => (
+						<p
+							{...props}
+							className="text-[length:var(--markdown-font-size)]"
+							dir="auto"
+						>
+							{children}
+						</p>
+					),
+					ul: ({ children, ...props }: ComponentPropsWithoutRef<"ul">) => (
+						<ul
+							{...props}
+							className={cn(
+								"my-4 list-inside list-disc space-y-1",
+								"not-prose",
+								"text-[length:var(--markdown-font-size)]",
+								config?.theme?.ul,
+							)}
+							dir="auto"
+						>
+							{children}
+						</ul>
+					),
+
+					li: ({ children, ...props }: ComponentPropsWithoutRef<"li">) => (
+						<li
+							{...props}
+							className={cn(
+								"not-prose leading-relaxed text-gray-800 dark:text-gray-200",
+								config?.theme?.li,
+							)}
+							dir="auto"
+						>
+							{children}
+						</li>
+					),
 					code: ({
 						inline,
 						className,
 						children,
 						...props
-					}: {
-						inline?: boolean;
-						className?: string;
-						children?: React.ReactNode;
-					}) => {
-						// 提取语言标识
+					}: MarkdownComponentProps<HTMLElement>) => {
 						const match = /language-(\w+)/.exec(className || "");
 						const lang = match && match[1];
 
-						// 处理内联代码
 						if (inline) {
 							return (
 								<code className={className} {...props}>
@@ -316,66 +429,35 @@ function MarkdownWrapper(props: { content: string; imageBase64?: string }) {
 							);
 						}
 
-						// 处理代码块
-						if (match) {
-							// 确保代码内容是字符串并处理可能的 React 元素
-							const codeString = React.Children.toArray(children)
-								.map((child) =>
-									typeof child === "string"
-										? child
-										: (child as any)?.props?.children || "",
-								)
-								.join("");
-
-							// 特殊语言处理 (svg, html)
-							if (lang === "svg" || lang === "html") {
-								return (
-									<code className={className} {...props}>
-										{codeString}
-									</code>
-								);
-							}
-
-							// 其他语言使用 SyntaxHighlighter
-							return (
-								<SyntaxHighlighter
-									style={vscDarkPlus}
-									language={lang || "text"}
-									PreTag="div"
-									{...props}
-									wrapLines={true}
-									showLineNumbers={false}
-									customStyle={{
-										margin: 0,
-										background: "transparent",
-									}}
-								>
-									{codeString.trim()}
-								</SyntaxHighlighter>
-							);
-						}
-
-						// 默认代码渲染
-						return (
+						return match ? (
+							<SyntaxHighlighter
+								style={props.config?.syntaxHighlighter?.theme || vscDarkPlus}
+								language={lang || "text"}
+								PreTag="div"
+								showLineNumbers={
+									props.config?.syntaxHighlighter?.showLineNumbers
+								}
+								customStyle={{
+									margin: 0,
+									background: "transparent",
+								}}
+								{...props}
+							>
+								{typeof children === "string" ? children.trim() : ""}
+							</SyntaxHighlighter>
+						) : (
 							<code className={className} {...props}>
 								{children}
 							</code>
 						);
 					},
-					a: (aProps) => {
-						const href = aProps.href || "";
-						const isInternal = /^\/#/i.test(href);
-						const target = isInternal ? "_self" : (aProps.target ?? "_blank");
-						return (
-							<a
-								{...aProps}
-								target={target}
-								rel={isInternal ? undefined : "noopener noreferrer"}
-							/>
-						);
-					},
+					strong: ({ children }) => (
+						<strong className="font-bold text-gray-900 dark:text-gray-100">
+							{children}
+						</strong>
+					),
 				}}
-				// className=
+				className={config?.theme?.prose}
 			>
 				{escapedContent}
 			</ReactMarkdown>
@@ -400,6 +482,9 @@ export function Markdown({ config, ...props }: MarkdownProps) {
 			container: "markdown-body",
 			prose: "prose  max-w-none",
 			code: "relative group",
+			ul: "list-disc list-inside space-y-1 my-4",
+			ol: "list-decimal list-inside space-y-1 my-4",
+			li: "text-gray-900 dark:text-gray-200 leading-relaxed",
 		},
 		features: {
 			mermaid: true,
@@ -457,10 +542,7 @@ export function Markdown({ config, ...props }: MarkdownProps) {
 
 	return (
 		<div
-			className={config?.theme?.container || "markdown-body"}
-			style={{
-				fontSize: `${props.fontSize ?? 14}px`,
-			}}
+			className={cn(mergedConfig.theme?.container || "markdown-body")}
 			ref={mdRef}
 			onContextMenu={props.onContextMenu}
 			onDoubleClickCapture={props.onDoubleClickCapture}
@@ -472,6 +554,7 @@ export function Markdown({ config, ...props }: MarkdownProps) {
 				<MarkdownContent
 					content={processedContent}
 					imageBase64={props.imageBase64}
+					config={mergedConfig}
 				/>
 			)}
 		</div>
@@ -483,15 +566,27 @@ export const markdownThemes = {
 		container: "markdown-body bg-gray-900 text-gray-100",
 		prose: "prose prose-invert max-w-none prose-pre:bg-gray-800",
 		code: "relative group bg-gray-800 rounded-lg",
+		h1: "text-2xl font-bold text-gray-100",
+		h2: "text-xl font-bold text-gray-100",
+		h3: "text-lg font-bold text-gray-100",
+		p: "text-base text-gray-100",
 	},
 	light: {
 		container: "markdown-body bg-white text-gray-900",
 		prose: "prose max-w-none prose-pre:bg-gray-100",
 		code: "relative group bg-gray-100 rounded-lg",
+		h1: "text-2xl font-bold text-gray-900",
+		h2: "text-xl font-bold text-gray-900",
+		h3: "text-lg font-bold text-gray-900",
+		p: "text-base text-gray-900",
 	},
 	minimal: {
 		container: "markdown-body",
 		prose: "prose max-w-none",
 		code: "relative group",
+		h1: "text-2xl font-bold text-gray-900",
+		h2: "text-xl font-bold text-gray-900",
+		h3: "text-lg font-bold text-gray-900",
+		p: "text-base text-gray-900",
 	},
 } as const;

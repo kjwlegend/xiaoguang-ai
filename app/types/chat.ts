@@ -17,6 +17,7 @@ export type ChatMessage = RequestMessage & {
 	image_url?: string[];
 	mjstatus?: MJMessage;
 	toolMessages?: ChatToolMessage[];
+	reasoning_content?: string;
 	streaming?: boolean;
 	isError?: boolean;
 	preview?: boolean;

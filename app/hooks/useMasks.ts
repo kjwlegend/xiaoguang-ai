@@ -8,7 +8,7 @@ import { getAgents, getTags } from "../services/api/agents";
 type SetMasksCallback = (masks: BuiltinMask[]) => void;
 
 // 将 fetchPrompts 方法提取到外部，并添加参数以使其更通用
-const fetchPrompts = async (page = 1 as number, limit = 25 as number) => {
+const fetchPrompts = async (page = 1 as number, limit = 60 as number) => {
 	try {
 		const response = await getAgents({ page, limit });
 		const { data, total, is_next, pageNum } = response;
@@ -24,7 +24,7 @@ const fetchPrompts = async (page = 1 as number, limit = 25 as number) => {
 	}
 };
 
-const fetchTags = async (page = 1 as number, limit = 50 as number) => {
+const fetchTags = async (page = 1 as number, limit = 60 as number) => {
 	try {
 		const response = await getTags({ page, limit });
 		const { data, total, is_next, pageNum } = response;

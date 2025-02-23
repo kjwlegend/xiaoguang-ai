@@ -73,7 +73,7 @@ export function MainNav() {
 											{item.label}
 										</NavigationMenuTrigger>
 										<NavigationMenuContent>
-											<ul className="grid w-[800px] gap-3 p-6 md:grid-cols-2">
+											<ul className="grid w-[800px] gap-3 bg-background p-6 md:grid-cols-2">
 												{item.items.map((subItem) => (
 													<ListItem
 														key={subItem.key}
