@@ -19,9 +19,7 @@ import {
 	ModelType,
 	useUserStore,
 } from "@/app/store";
-import { useChatStore, DEFAULT_TOPIC, createMessage } from "@/app/store/chat";
-
-import { ChatMessage } from "@/app/types/chat";
+import { useChatStore } from "@/app/store/chat";
 
 import Locale from "@/app/locales";
 
@@ -70,28 +68,6 @@ export function useSubmitHandler() {
 		submitKey,
 		shouldSubmit,
 	};
-}
-
-export function ClearContextDivider(props: { sessionId?: string }) {
-	const chatStore = useChatStore.getState();
-	const sessionId = props.sessionId;
-
-	return (
-		<div
-			className={styles["clear-context"]}
-			onClick={() =>
-				chatStore.updateSession(
-					sessionId,
-					(session) => (session.clearContextIndex = undefined),
-				)
-			}
-		>
-			<div className={styles["clear-context-tips"]}>{Locale.Context.Clear}</div>
-			<div className={styles["clear-context-revert-btn"]}>
-				{Locale.Context.Revert}
-			</div>
-		</div>
-	);
 }
 
 export function useScrollToBottom() {

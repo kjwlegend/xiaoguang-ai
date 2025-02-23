@@ -3,7 +3,7 @@ import { ChatSession, ChatMessage } from "../../types/chat";
 import { useAppConfig } from "../config";
 import { Mask } from "../../types/mask";
 import { createEmptyMask } from "../mask/utils";
-
+import Locale, { getLang } from "../../locales";
 export const createEmptySession = (props?: {
 	id?: string;
 	mask?: Mask;
@@ -63,3 +63,8 @@ export function manageActiveSessions(
 		sessions: updatedSessions,
 	};
 }
+
+export const BOT_HELLO: ChatMessage = createMessage({
+	role: "assistant",
+	content: Locale.Store.BotHello,
+});

@@ -11,7 +11,7 @@ import { useState, useEffect, useCallback, use } from "react";
 import { ChatMessage, ChatSession } from "@/app/types/chat";
 
 import { createEmptyMask } from "@/app/store/mask/utils";
-import { DEFAULT_TOPIC } from "@/app/store/chat";
+import { DEFAULT_TOPIC } from "@/app/store/chat/initialState";
 import { useChatSetting } from "./useChatContext";
 import { useGlobalLoading } from "@/app/contexts/GlobalLoadingContext";
 import {
@@ -188,6 +188,7 @@ export function UpdateChatMessages(
 			image_url: messageData.chat_images,
 			date: messageData.created_at,
 			content: messageData.content,
+			reasoning_content: messageData.reasoning_content,
 			function_calls: messageData.function_calls,
 			token_counts_total: messageData.token_counts_total,
 			sender_name: messageData.sender_name,

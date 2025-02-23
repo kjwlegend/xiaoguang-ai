@@ -13,7 +13,7 @@ import {
 	sendChatMessage,
 } from "../services/chatService";
 import { MultimodalContent } from "../client/api";
-import { createMessage } from "./chat";
+import { createMessage } from "./chat/utils";
 import { FileInfo } from "../client/platforms/utils";
 import { message } from "antd";
 

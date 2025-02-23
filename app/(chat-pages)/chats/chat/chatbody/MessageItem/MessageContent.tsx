@@ -32,9 +32,6 @@ const MessageContent: React.FC<MessageContentProps> = ({
 			loading={isLoading}
 			onContextMenu={onRightClick}
 			onDoubleClickCapture={onDoubleClick}
-			config={{
-				theme: markdownThemes.dark,
-			}}
 		/>
 	);
 };

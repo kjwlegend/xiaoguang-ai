@@ -11,7 +11,7 @@ import { genPrompt } from "@/app/chains/promptgen";
 import { ChatMessage, ChatSession, Mask, sessionConfig } from "@/app/types/";
 import { ModelConfig, useAppConfig } from "@/app/store";
 
-import { createMessage } from "@/app/store/chat";
+import { createMessage } from "@/app/store/chat/utils";
 
 import { ROLES } from "@/app/client/api";
 import {

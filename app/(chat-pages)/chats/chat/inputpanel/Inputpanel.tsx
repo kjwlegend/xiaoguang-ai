@@ -68,11 +68,7 @@ import {
 
 import { List, message, Upload } from "antd";
 
-import {
-	useSubmitHandler,
-	useScrollToBottom,
-	ClearContextDivider,
-} from "../../../../hooks/useGeneralChatHook";
+import { useSubmitHandler } from "../../../../hooks/useGeneralChatHook";
 import {
 	startSpeechToText,
 	convertTextToSpeech,

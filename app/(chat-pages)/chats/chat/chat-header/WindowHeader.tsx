@@ -20,7 +20,8 @@ import { ChatMessage, ChatSession } from "@/app/types/chat";
 
 import { useAppConfig } from "@/app/store";
 
-import { useChatStore, DEFAULT_TOPIC } from "@/app/store/chat";
+import { useChatStore } from "@/app/store/chat";
+import { DEFAULT_TOPIC } from "@/app/store/chat/initialState";
 
 import { useNavigate } from "react-router-dom";
 import { useMobileScreen } from "@/app/hooks/useMobileScreen";

@@ -267,31 +267,6 @@ function escapeDollarNumber(text: string) {
 	return escapedText;
 }
 
-function wrapWithCodeBlock(content: string, config?: MarkdownConfig): string {
-	if (!config?.codeWrapper?.autoWrap) return content;
-
-	let processedContent = content;
-
-	// 只有当指定了语言时才进行特殊处理
-	if (config.codeWrapper.language) {
-		try {
-			// 尝试解析和格式化 JSON
-			const parsed = JSON.parse(content);
-			processedContent = JSON.stringify(parsed, null, 2);
-		} catch (e) {
-			// 如果解析失败，保持原始内容
-			processedContent = content;
-		}
-	}
-
-	// 根据是否有语言来决定是否添加语言标识符
-	const codeBlockStart = config?.codeWrapper?.language
-		? `\`\`\`${config.codeWrapper.language}`
-		: "```";
-
-	return `${codeBlockStart}\n${processedContent}\n\`\`\``;
-}
-
 interface MarkdownComponentProps<T extends HTMLElement>
 	extends ComponentPropsWithoutRef<"div"> {
 	inline?: boolean;
@@ -311,6 +286,8 @@ function MarkdownWrapper({
 }) {
 	const escapedContent = useMemo(() => {
 		return escapeBrackets(escapeDollarNumber(content));
+		const newContent = content;
+		return newContent;
 	}, [content]);
 
 	return (
@@ -412,6 +389,24 @@ function MarkdownWrapper({
 							{children}
 						</li>
 					),
+					table: ({
+						children,
+						...props
+					}: ComponentPropsWithoutRef<"table">) => (
+						<table {...props} className="table-auto text-muted-foreground">
+							{children}
+						</table>
+					),
+					th: ({ children, ...props }: ComponentPropsWithoutRef<"th">) => (
+						<th {...props} className="text-muted-foreground">
+							{children}
+						</th>
+					),
+					td: ({ children, ...props }: ComponentPropsWithoutRef<"td">) => (
+						<td {...props} className="text-muted-foreground">
+							{children}
+						</td>
+					),
 					code: ({
 						inline,
 						className,
@@ -420,32 +415,8 @@ function MarkdownWrapper({
 					}: MarkdownComponentProps<HTMLElement>) => {
 						const match = /language-(\w+)/.exec(className || "");
 						const lang = match && match[1];
-
-						if (inline) {
-							return (
-								<code className={className} {...props}>
-									{children}
-								</code>
-							);
-						}
-
-						return match ? (
-							<SyntaxHighlighter
-								style={props.config?.syntaxHighlighter?.theme || vscDarkPlus}
-								language={lang || "text"}
-								PreTag="div"
-								showLineNumbers={
-									props.config?.syntaxHighlighter?.showLineNumbers
-								}
-								customStyle={{
-									margin: 0,
-									background: "transparent",
-								}}
-								{...props}
-							>
-								{typeof children === "string" ? children.trim() : ""}
-							</SyntaxHighlighter>
-						) : (
+						console.log("Code block detected:", { className, lang, children }); // 调试信息
+						return (
 							<code className={className} {...props}>
 								{children}
 							</code>
@@ -537,7 +508,7 @@ export function Markdown({ config, ...props }: MarkdownProps) {
 			}
 		}
 
-		return wrapWithCodeBlock(finalContent, config);
+		return finalContent;
 	}, [content, config]);
 
 	return (

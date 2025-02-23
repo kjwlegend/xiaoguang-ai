@@ -286,6 +286,7 @@ export const createChatActions = (
 			// 发送函数回调
 			const onUpdateCallback = (message: string, reasoningContent?: string) => {
 				botMessage.content = message;
+				botMessage.reasoning_content = reasoningContent;
 				botMessage.lastUpdateTime = Date.now();
 				store.updateSession(
 					sessionId,
@@ -317,7 +318,10 @@ export const createChatActions = (
 				);
 			};
 
-			const onFinishCallback = async (message: string) => {
+			const onFinishCallback = async (
+				message: string,
+				reasoningContent?: string,
+			) => {
 				// updateSession(message);
 
 				// 其他需要在 onFinish 时执行的逻辑
@@ -334,6 +338,7 @@ export const createChatActions = (
 				const createBotChatData = {
 					...commonChatData,
 					content: message,
+					reasoningContent: reasoningContent,
 					attachImages: attachImages,
 					recentMessages: recentMessages,
 					chat_role: "assistant",
@@ -345,9 +350,10 @@ export const createChatActions = (
 
 				const { chat_id, id } =
 					await createChatDataAndFetchId(createBotChatData);
+				// console.log("[createBotChatData] ", { chat_id, id });
 
 				if (id) {
-					// botMessage.id = id;
+					botMessage.id = id;
 					botMessage.chat_id = chat_id.toString();
 					botMessage.isFinished = true;
 					botMessage.isTransfered = false;

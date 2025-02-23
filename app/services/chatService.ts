@@ -1,9 +1,6 @@
 import { ModelType } from "@/app/store";
-import { useChatStore, DEFAULT_TOPIC, createMessage } from "@/app/store/chat";
-import { ChatSession, ChatMessage, MJMessage, Mask } from "@/app/types/";
-import { useUserStore } from "@/app/store";
+import { ChatSession, ChatMessage, Mask } from "@/app/types/";
 import { RequestMessage, api } from "../client/api";
-import { SUMMARIZE_MODEL } from "../constant";
 
 import { useAppConfig } from "../store";
 import { usePluginStore } from "../store/plugin";
@@ -11,9 +8,7 @@ import { ChatControllerPool } from "../client/controller";
 
 import { prettyObject } from "../utils/format";
 
-import { ModelConfig } from "../store";
 import { CreateChatData, createChat } from "./api/chats";
-import useAuth from "../hooks/useAuth";
 import { Store } from "antd/es/form/interface";
 import { DocumentMeta } from "../api/langchain/tool/agent/agentapi";
 import { Reference } from "../api/langchain/tool/agent/agentapi";
@@ -31,6 +26,7 @@ export const createChatDataAndFetchId = async (options: {
 	sender_id?: string | number | undefined;
 	contentType: string; // 增加 contentType 参数，默认为 "chatsession"
 	chat_role?: "user" | "assistant" | "system" | string;
+	reasoningContent?: string;
 }) => {
 	const {
 		user,
@@ -44,6 +40,7 @@ export const createChatDataAndFetchId = async (options: {
 		sender_id,
 		contentType, // 移除默认值
 		chat_role = "user",
+		reasoningContent,
 	} = options;
 
 	const createChatData: CreateChatData = {
@@ -58,6 +55,7 @@ export const createChatDataAndFetchId = async (options: {
 		sender_name: sender_name,
 		sender_id: sender_id,
 		token_counts_total: totalTokenCount,
+		reasoning_content: reasoningContent,
 	};
 
 	try {
@@ -65,6 +63,7 @@ export const createChatDataAndFetchId = async (options: {
 		if (chatResponse.code == 4000) {
 			throw new Error("登录已过期或账号无效, 请重新登录再试");
 		}
+		console.log("chatResponse: ", chatResponse);
 		return { chat_id: chatResponse.chat_id, id: chatResponse.id };
 	} catch (error) {
 		console.error("Error creating chat data:", error);
@@ -123,7 +122,7 @@ export function handleChatCallbacks(
 			Object.assign(botMessage, {
 				streaming: true,
 				reasoning_content: reasoningContent,
-				content: reasoningContent + message, // 保持内容的连接顺序
+				content: message, // 保持内容的连接顺序
 				lastUpdateTime: Date.now(),
 			});
 

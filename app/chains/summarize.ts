@@ -11,7 +11,7 @@ import { estimateTokenLength } from "../utils/chat/token";
 import { ChatSession, Mask, ChatMessage, ChatToolMessage } from "../types/";
 import { useChatStore } from "@/app/store/chat/index";
 
-import { DEFAULT_TOPIC } from "@/app/store/chat";
+import { DEFAULT_TOPIC } from "@/app/store/chat/initialState";
 
 import { MultiAgentChatMessage } from "../store/multiagents/types";
 import { strictLLMResult } from "./basic";

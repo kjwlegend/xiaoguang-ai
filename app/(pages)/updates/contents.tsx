@@ -1220,4 +1220,23 @@ export const items: UpdateItem[] = [
 			</>
 		),
 	},
+
+	{
+		date: "2025-02-19",
+		type: "Fix",
+		children: "4.0.1： 修复了多智能体模式下无法显示历史对话的bug",
+	},
+	{
+		date: "2025-02-20",
+		type: "Feature",
+		children: (
+			<>
+				发布 V4.0.2 版本, 小光说:
+				<ul>
+					<li>优化了主题显示</li>
+					<li>增加deepseek推理模型支持</li>
+				</ul>
+			</>
+		),
+	},
 ];

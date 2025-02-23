@@ -1,6 +1,5 @@
 import { BUILTIN_MASKS } from "../masks";
 import { getLang, Lang } from "../locales";
-import { DEFAULT_TOPIC } from "./chat";
 import { ModelConfig, useAppConfig } from "./config";
 import { StoreKey, MaskCategory, MaskCategoryType } from "../constant";
 import { nanoid } from "nanoid";
