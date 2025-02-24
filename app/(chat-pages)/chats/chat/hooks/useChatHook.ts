@@ -188,7 +188,7 @@ export function UpdateChatMessages(
 			image_url: messageData.chat_images,
 			date: messageData.created_at,
 			content: messageData.content,
-			reasoning_content: messageData.reasoning_content,
+			reasoning_content: messageData.reasoning_content ?? "",
 			function_calls: messageData.function_calls,
 			token_counts_total: messageData.token_counts_total,
 			sender_name: messageData.sender_name,
