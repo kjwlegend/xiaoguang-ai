@@ -1,5 +1,5 @@
 <div align="center">
-<img src="./docs/images/icon.svg" alt="icon"/>
+<img src="./docs/images/logo-light.png" alt="icon"/>
 
 <h1 align="center">小光AI - 新一代智能体协作平台</h1>
 
