@@ -105,7 +105,7 @@
     "html-to-image": "^1.11.11",
     "html-to-text": "^9.0.5",
     "https-browserify": "^1.0.0",
-    "https-proxy-agent": "^7.0.2",
+    "https-proxy-agent": "^7.0.6",
     "idb": "^8.0.0",
     "input-otp": "^1.4.1",
     "jsdom": "^22.1.0",
