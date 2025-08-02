@@ -121,7 +121,7 @@
     "markdown-to-txt": "^2.0.1",
     "md5": "^2.3.0",
     "mermaid": "^11.0.0",
-    "microsoft-cognitiveservices-speech-sdk": "^1.31.0",
+    "microsoft-cognitiveservices-speech-sdk": "^1.45.0",
     "mime": "^4.0.1",
     "nanoid": "^5.0.7",
     "newrelic": "^12.5.1",
