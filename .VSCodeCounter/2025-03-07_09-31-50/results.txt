@@ -1,0 +1,171 @@
+Date : 2025-03-07 09:31:50
+Directory : d:\codes\ChatGPT-Next-Web\app\nova
+Total : 106 files,  12953 codes, 784 comments, 1983 blanks, all 15720 lines
+
+Languages
++----------------+------------+------------+------------+------------+------------+
+| language       | files      | code       | comment    | blank      | total      |
++----------------+------------+------------+------------+------------+------------+
+| TypeScript     |         77 |      9,187 |        644 |      1,545 |     11,376 |
+| TypeScript JSX |         25 |      3,102 |        140 |        315 |      3,557 |
+| Markdown       |          2 |        479 |          0 |        123 |        602 |
+| Draw.io        |          2 |        185 |          0 |          0 |        185 |
++----------------+------------+------------+------------+------------+------------+
+
+Directories
++---------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                                              | files      | code       | comment    | blank      | total      |
++---------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                                                 |        106 |     12,953 |        784 |      1,983 |     15,720 |
+| . (Files)                                                                                         |          3 |        561 |          5 |        138 |        704 |
+| components                                                                                        |         25 |      3,498 |        159 |        366 |      4,023 |
+| components (Files)                                                                                |          1 |         88 |          3 |          8 |         99 |
+| components\agent-control                                                                          |          6 |        655 |         50 |         90 |        795 |
+| components\output                                                                                 |          3 |        599 |         40 |         67 |        706 |
+| components\workspace                                                                              |         15 |      2,156 |         66 |        201 |      2,423 |
+| components\workspace (Files)                                                                      |          3 |      1,035 |         33 |         68 |      1,136 |
+| components\workspace\planning                                                                     |         12 |      1,121 |         33 |        133 |      1,287 |
+| components\workspace\planning (Files)                                                             |          2 |        119 |          1 |         13 |        133 |
+| components\workspace\planning\components                                                          |          6 |        380 |          4 |         30 |        414 |
+| components\workspace\planning\hooks                                                               |          4 |        622 |         28 |         90 |        740 |
+| contexts                                                                                          |          3 |        140 |          4 |         25 |        169 |
+| hooks                                                                                             |          1 |        176 |          6 |         18 |        200 |
+| services                                                                                          |         71 |      8,485 |        606 |      1,424 |     10,515 |
+| services (Files)                                                                                  |          4 |        451 |         35 |         61 |        547 |
+| services\execution                                                                                |         15 |      2,521 |        189 |        407 |      3,117 |
+| services\execution (Files)                                                                        |         12 |      2,268 |        178 |        389 |      2,835 |
+| services\execution\types                                                                          |          3 |        253 |         11 |         18 |        282 |
+| services\memory                                                                                   |          2 |        846 |         80 |        166 |      1,092 |
+| services\output                                                                                   |          2 |        555 |         34 |         97 |        686 |
+| services\planning                                                                                 |         13 |      1,197 |         98 |        241 |      1,536 |
+| services\planning (Files)                                                                         |          6 |        502 |         33 |         95 |        630 |
+| services\planning\services                                                                        |          4 |        562 |         58 |        120 |        740 |
+| services\planning\utils                                                                           |          3 |        133 |          7 |         26 |        166 |
+| services\storage                                                                                  |          2 |        355 |         42 |         65 |        462 |
+| services\tasks                                                                                    |          6 |        570 |         39 |         99 |        708 |
+| services\tools                                                                                    |         13 |      1,229 |         43 |        133 |      1,405 |
+| services\tools (Files)                                                                            |          3 |        204 |          7 |         36 |        247 |
+| services\tools\implementations                                                                    |          6 |        917 |         33 |         73 |      1,023 |
+| services\tools\utils                                                                              |          4 |        108 |          3 |         24 |        135 |
+| services\vector-store                                                                             |          3 |        178 |          7 |         35 |        220 |
+| services\workspace                                                                                |         11 |        583 |         39 |        120 |        742 |
+| services\workspace (Files)                                                                        |          1 |        121 |          9 |         24 |        154 |
+| services\workspace\managers                                                                       |          4 |        359 |         11 |         66 |        436 |
+| services\workspace\types                                                                          |          6 |        103 |         19 |         30 |        152 |
+| stores                                                                                            |          1 |         18 |          0 |          3 |         21 |
+| types                                                                                             |          1 |         17 |          1 |          3 |         21 |
+| utils                                                                                             |          1 |         58 |          3 |          6 |         67 |
++---------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++---------------------------------------------------------------------------------------------------+----------------+------------+------------+------------+------------+
+| filename                                                                                          | language       | code       | comment    | blank      | total      |
++---------------------------------------------------------------------------------------------------+----------------+------------+------------+------------+------------+
+| d:\codes\ChatGPT-Next-Web\app\nova\components\agent-control\AgentControlPanel.tsx                 | TypeScript JSX |        278 |         30 |         45 |        353 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\agent-control\ModelSelector.tsx                     | TypeScript JSX |        109 |          1 |         10 |        120 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\agent-control\SystemStatus.tsx                      | TypeScript JSX |         85 |          9 |         12 |        106 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\agent-control\TaskDetailDrawer.tsx                  | TypeScript JSX |          0 |          1 |          1 |          2 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\agent-control\TaskQueue.tsx                         | TypeScript JSX |         91 |          0 |          8 |         99 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\agent-control\UserStats.tsx                         | TypeScript JSX |         92 |          9 |         14 |        115 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\output\FilePreview.tsx                              | TypeScript JSX |        193 |          7 |         21 |        221 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\output\FileTree.tsx                                 | TypeScript JSX |        311 |          5 |         34 |        350 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\output\OutputFilesPanel.tsx                         | TypeScript JSX |         95 |         28 |         12 |        135 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\welcome-dialog.tsx                                  | TypeScript JSX |         88 |          3 |          8 |         99 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\ActionsView.tsx                           | TypeScript JSX |        427 |         13 |         25 |        465 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\MemoryView.tsx                            | TypeScript JSX |        499 |         18 |         35 |        552 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\ToolsView.tsx                             | TypeScript JSX |        109 |          2 |          8 |        119 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\PlanningView.tsx                 | TypeScript JSX |        107 |          1 |         11 |        119 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\components\AnalysisStream.tsx    | TypeScript JSX |         37 |          0 |          4 |         41 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\components\ErrorBoundary.tsx     | TypeScript JSX |         48 |          0 |          8 |         56 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\components\LoadingState.tsx      | TypeScript JSX |         11 |          0 |          2 |         13 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\components\PlanningControls.tsx  | TypeScript JSX |        167 |          4 |         10 |        181 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\components\TaskGroupNode.tsx     | TypeScript JSX |        107 |          0 |          5 |        112 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\components\ThinkingIndicator.tsx | TypeScript JSX |         10 |          0 |          1 |         11 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\hooks\useEventHandling.ts        | TypeScript     |         86 |          4 |         12 |        102 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\hooks\usePlanningSession.ts      | TypeScript     |        169 |          8 |         18 |        195 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\hooks\usePlanningState.ts        | TypeScript     |        244 |         11 |         42 |        297 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\hooks\useThoughtManagement.ts    | TypeScript     |        123 |          5 |         18 |        146 |
+| d:\codes\ChatGPT-Next-Web\app\nova\components\workspace\planning\types.ts                         | TypeScript     |         12 |          0 |          2 |         14 |
+| d:\codes\ChatGPT-Next-Web\app\nova\contexts\WorkspaceActionsHandler.tsx                           | TypeScript JSX |          5 |          0 |          2 |          7 |
+| d:\codes\ChatGPT-Next-Web\app\nova\contexts\service-context.tsx                                   | TypeScript JSX |         50 |          2 |         12 |         64 |
+| d:\codes\ChatGPT-Next-Web\app\nova\contexts\workspace.tsx                                         | TypeScript JSX |         85 |          2 |         11 |         98 |
+| d:\codes\ChatGPT-Next-Web\app\nova\hooks\useWorkspaceActions.ts                                   | TypeScript     |        176 |          6 |         18 |        200 |
+| d:\codes\ChatGPT-Next-Web\app\nova\layout.tsx                                                     | TypeScript JSX |         48 |          3 |          8 |         59 |
+| d:\codes\ChatGPT-Next-Web\app\nova\page.tsx                                                       | TypeScript JSX |         50 |          2 |          8 |         60 |
+| d:\codes\ChatGPT-Next-Web\app\nova\readme.md                                                      | Markdown       |        463 |          0 |        122 |        585 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\base-service.ts                                       | TypeScript     |         18 |          1 |          6 |         25 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\doc.md                                                | Markdown       |         16 |          0 |          1 |         17 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\cache.ts                                    | TypeScript     |         37 |          5 |          9 |         51 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\execution-agent.ts                          | TypeScript     |        273 |         13 |         39 |        325 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\execution-analyzer.ts                       | TypeScript     |        110 |         12 |         20 |        142 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\execution-context.ts                        | TypeScript     |        274 |         11 |         47 |        332 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\execution-event-manager.ts                  | TypeScript     |        199 |         39 |         37 |        275 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\execution-executor.ts                       | TypeScript     |        370 |         33 |         54 |        457 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\execution-memory-manager.ts                 | TypeScript     |        210 |         17 |         43 |        270 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\execution-output-manager.ts                 | TypeScript     |        248 |         19 |         49 |        316 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\parser.ts                                   | TypeScript     |        142 |          9 |         23 |        174 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\prompts.ts                                  | TypeScript     |        232 |          0 |         42 |        274 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\tool-executor.ts                            | TypeScript     |         61 |          7 |         10 |         78 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\types.ts                                    | TypeScript     |        112 |         13 |         16 |        141 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\types\events.ts                             | TypeScript     |        128 |          4 |          8 |        140 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\types\execution.ts                          | TypeScript     |         57 |          1 |          4 |         62 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\execution\types\results.ts                            | TypeScript     |         68 |          6 |          6 |         80 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\flow.drawio                                           | Draw.io        |        172 |          0 |          0 |        172 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\memory\index.ts                                       | TypeScript     |        754 |         75 |        152 |        981 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\memory\types.ts                                       | TypeScript     |         92 |          5 |         14 |        111 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\output\service.ts                                     | TypeScript     |        456 |         29 |         81 |        566 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\output\types.ts                                       | TypeScript     |         99 |          5 |         16 |        120 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\constants.ts                                 | TypeScript     |         33 |          0 |          4 |         37 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\errors.ts                                    | TypeScript     |         46 |          0 |          5 |         51 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\planning-service.ts                          | TypeScript     |        142 |         17 |         28 |        187 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\prompts.ts                                   | TypeScript     |         99 |          0 |         24 |        123 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\services\event-handler.ts                    | TypeScript     |         92 |          8 |         21 |        121 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\services\plan-generator.ts                   | TypeScript     |        222 |         23 |         48 |        293 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\services\state-manager.ts                    | TypeScript     |         97 |          7 |         18 |        122 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\services\task-registrar.ts                   | TypeScript     |        151 |         20 |         33 |        204 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\types.ts                                     | TypeScript     |         56 |          9 |         11 |         76 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\utils\id-generator.ts                        | TypeScript     |         60 |          1 |         15 |         76 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\utils\task-utils.ts                          | TypeScript     |         32 |          0 |          6 |         38 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\utils\validation.ts                          | TypeScript     |         41 |          6 |          5 |         52 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\planning\validator.ts                                 | TypeScript     |        126 |          7 |         23 |        156 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\service-manager.ts                                    | TypeScript     |        245 |         34 |         54 |        333 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\storage\indexed-db.ts                                 | TypeScript     |        279 |         35 |         52 |        366 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\storage\types.ts                                      | TypeScript     |         76 |          7 |         13 |         96 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tasks\manager-types.ts                                | TypeScript     |         17 |          4 |          5 |         26 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tasks\manager.ts                                      | TypeScript     |        155 |          6 |         32 |        193 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tasks\queue-types.ts                                  | TypeScript     |         29 |          5 |          7 |         41 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tasks\queue.ts                                        | TypeScript     |        262 |         13 |         45 |        320 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tasks\sequenceDiagram.drawio                          | Draw.io        |         13 |          0 |          0 |         13 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tasks\types.ts                                        | TypeScript     |         94 |         11 |         10 |        115 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\implementations\bocha-search.ts                 | TypeScript     |         72 |          0 |          6 |         78 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\implementations\bocha-web-search.ts             | TypeScript     |         94 |          0 |          6 |        100 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\implementations\file.ts                         | TypeScript     |         97 |          3 |          5 |        105 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\implementations\finance-tools.ts                | TypeScript     |         98 |          2 |         10 |        110 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\implementations\weather.ts                      | TypeScript     |        222 |         13 |         15 |        250 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\implementations\web-tools.ts                    | TypeScript     |        334 |         15 |         31 |        380 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\index.ts                                        | TypeScript     |         36 |          0 |         10 |         46 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\registry.ts                                     | TypeScript     |        105 |          7 |         20 |        132 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\types.ts                                        | TypeScript     |         63 |          0 |          6 |         69 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\utils\api-key-manager.ts                        | TypeScript     |         43 |          3 |          9 |         55 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\utils\cache.ts                                  | TypeScript     |         16 |          0 |          4 |         20 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\utils\rate-limiter.ts                           | TypeScript     |         20 |          0 |          4 |         24 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\tools\utils\retry.ts                                  | TypeScript     |         29 |          0 |          7 |         36 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\vector-store\api-embeddings.ts                        | TypeScript     |        117 |          5 |         24 |        146 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\vector-store\in-memory.ts                             | TypeScript     |         43 |          2 |          9 |         54 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\vector-store\types.ts                                 | TypeScript     |         18 |          0 |          2 |         20 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\manager.ts                                  | TypeScript     |        121 |          9 |         24 |        154 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\managers\event-manager.ts                   | TypeScript     |         46 |          0 |          9 |         55 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\managers\file-system.ts                     | TypeScript     |        147 |          5 |         28 |        180 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\managers\index.ts                           | TypeScript     |          3 |          0 |          1 |          4 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\managers\state-manager.ts                   | TypeScript     |        163 |          6 |         28 |        197 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\types\event-manager.ts                      | TypeScript     |         17 |          3 |          5 |         25 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\types\events.ts                             | TypeScript     |         17 |          4 |          7 |         28 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\types\file-system.ts                        | TypeScript     |         14 |          4 |          5 |         23 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\types\index.ts                              | TypeScript     |          5 |          0 |          1 |          6 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\types\state-manager.ts                      | TypeScript     |         11 |          4 |          5 |         20 |
+| d:\codes\ChatGPT-Next-Web\app\nova\services\workspace\types\state.ts                              | TypeScript     |         39 |          4 |          7 |         50 |
+| d:\codes\ChatGPT-Next-Web\app\nova\stores\concurrency.ts                                          | TypeScript     |         18 |          0 |          3 |         21 |
+| d:\codes\ChatGPT-Next-Web\app\nova\types\index.ts                                                 | TypeScript     |         17 |          1 |          3 |         21 |
+| d:\codes\ChatGPT-Next-Web\app\nova\utils\common.ts                                                | TypeScript     |         58 |          3 |          6 |         67 |
+| Total                                                                                             |                |     12,953 |        784 |      1,983 |     15,720 |
++---------------------------------------------------------------------------------------------------+----------------+------------+------------+------------+------------+
