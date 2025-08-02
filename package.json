@@ -92,7 +92,7 @@
     "date-fns": "^4.1.0",
     "dayjs": "^1.11.13",
     "dompurify": "^3.2.2",
-    "duck-duck-scrape": "^2.2.4",
+    "duck-duck-scrape": "^2.2.7",
     "embla-carousel-react": "^8.3.1",
     "emoji-picker-react": "^4.5.1",
     "encoding": "^0.1.13",
